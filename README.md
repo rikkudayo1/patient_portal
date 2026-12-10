@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BioCare Patient Portal
 
-## Getting Started
+A responsive, frontend-only patient portal for browsing appointments, test results, medical records, and profile details. The app uses sample data and browser storage; it does not connect to a healthcare backend in this version.
 
-First, run the development server:
+## Getting started
+
+Install dependencies and start the development server:
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Available scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the local development server |
+| `npm run build` | Create a production build |
+| `npm run start` | Serve the production build |
+| `npm run lint` | Run ESLint |
 
-## Learn More
+## App sections
 
-To learn more about Next.js, take a look at the following resources:
+| Route | Description |
+| --- | --- |
+| `/` | Home overview, quick links, and health tip |
+| `/appointments` | Upcoming calendar, selected-date visits, and past visit history |
+| `/appointments/[id]` | Appointment details, notes, results, and available actions |
+| `/results` | Latest test result and earlier reports |
+| `/results/[id]` | Individual report details and related appointment |
+| `/records` | Past visits and test reports in one place |
+| `/profile` | Editable personal and health details |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The Past appointments view groups visits into collapsible month accordions. Each month can be opened independently.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Data and browser storage
 
-## Deploy on Vercel
+Appointments, test reports, and default profile details are defined in `src/lib/portal-data.ts` and `src/lib/profile-data.ts`. Profile edits are saved in this browser’s local storage under `patient-portal-personal-details`. The selected light or dark theme is stored under `patient-portal-theme`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Tech stack
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Next.js 16 with the App Router and React 19
+- TypeScript
+- Tailwind CSS 4 and project styles in `src/app/globals.css`
+- shadcn/ui setup with Base UI primitives
+- Lucide icons
+
+See [CHANGLOG.md](./CHANGLOG.md) for the implementation history.
