@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, MapPin } from "lucide-react";
 import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger } from "@/components/ui/accordion";
+import MotionReveal from "@/components/MotionReveal";
+import { MotionGroup, MotionItem } from "@/components/MotionGroup";
 import { appointments, groupAppointmentsByMonth, sortAppointmentsByDate, type Appointment, type AppointmentStatus } from "@/lib/portal-data";
 
 const filters: AppointmentStatus[] = ["Upcoming", "Past"];
@@ -69,6 +71,7 @@ export default function AppointmentList() {
       </div>
 
       {filter === "Upcoming" && (
+        <MotionReveal>
         <div className="appointments-top-grid appointments-top-grid-with-panel">
           <section aria-label="Appointment calendar" className="mini-calendar">
             <div className="mini-calendar-header">
@@ -121,9 +124,11 @@ export default function AppointmentList() {
             <div aria-live="polite" className="selected-date-panel selected-date-loading">Preparing today’s date…</div>
           )}
         </div>
+        </MotionReveal>
       )}
 
       {filter === "Upcoming" ? (
+        <MotionReveal delay={0.08}>
         <section aria-label="Upcoming appointments" className={`upcoming-appointments-layout${nextAppointment ? " upcoming-appointments-has-next" : ""}`}>
           {nextAppointment && <div className="section-heading upcoming-next-heading"><h2>Next Appointment</h2></div>}
           <div className="section-heading upcoming-section-heading"><h2>More upcoming</h2></div>
@@ -132,7 +137,9 @@ export default function AppointmentList() {
           </div>
           {nextAppointment && <NextAppointmentCard appointment={nextAppointment} />}
         </section>
+        </MotionReveal>
       ) : (
+        <MotionReveal>
         <section aria-label="Past appointment history" className="appointment-history">
           {latestPastAppointment && (
             <section aria-labelledby="latest-visit-heading" className="latest-visit-section">
@@ -158,6 +165,7 @@ export default function AppointmentList() {
             </Accordion>
           ) : <EmptyAppointments message="There are no past appointments yet." />}
         </section>
+        </MotionReveal>
       )}
     </>
   );
@@ -210,17 +218,19 @@ function SelectedDatePanel({ appointments: items, date }: { appointments: Appoin
 
 function AppointmentCards({ items }: { items: Appointment[] }) {
   return (
-    <div aria-live="polite" className="appointment-list">
+    <MotionGroup ariaLive="polite" className="appointment-list" stagger={0.055}>
       {items.map((appointment) => (
-        <article className="appointment-card" key={appointment.id}>
+        <MotionItem className="motion-list-item" key={appointment.id}>
+        <article className="appointment-card">
           <div className="appointment-card-top"><div className="appointment-date"><CalendarDays size={16} />{appointment.date}</div><span className={appointment.status === "Upcoming" ? "status-pill status-blue" : "status-pill status-neutral"}>{appointment.status}</span></div>
           <h2>{appointment.time}</h2>
           <p className="appointment-kind">{appointment.kind}</p>
           <div className="appointment-meta"><span><Clock3 size={15} />{appointment.clinician}</span><span><MapPin size={15} />{appointment.location}</span></div>
           <Link className="card-action" href={`/appointments/${appointment.id}`}>View details <ArrowRight size={16} /></Link>
         </article>
+        </MotionItem>
       ))}
-    </div>
+    </MotionGroup>
   );
 }
 

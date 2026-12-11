@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Activity, ArrowRight, Check, FlaskConical } from "lucide-react";
 import { formatResultDate, getAppointment, type MedicalResult } from "@/lib/portal-data";
+import { MotionGroup, MotionItem } from "@/components/MotionGroup";
 
 export function ResultCard({ result, featured = false, showAppointment = true }: {
   result: MedicalResult;
@@ -31,5 +32,9 @@ export default function ResultsList({ items, showAppointment = false }: {
   items: MedicalResult[];
   showAppointment?: boolean;
 }) {
-  return <div className="results-grid">{items.map((result) => <ResultCard key={result.id} result={result} showAppointment={showAppointment} />)}</div>;
+  return (
+    <MotionGroup className="results-grid" stagger={0.06}>
+      {items.map((result) => <MotionItem className="motion-list-item" key={result.id}><ResultCard result={result} showAppointment={showAppointment} /></MotionItem>)}
+    </MotionGroup>
+  );
 }

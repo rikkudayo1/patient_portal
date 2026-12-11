@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { DesktopSidebar, MobileBottomNav } from "@/components/PortalNavigation";
+import { DesktopSidebar, DesktopUtilityBar, MobileBottomNav } from "@/components/PortalNavigation";
+import MotionProvider from "@/components/MotionProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,13 +16,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Script id="restore-theme" strategy="beforeInteractive">
           {`try { if (localStorage.getItem("patient-portal-theme") === "dark") document.documentElement.classList.add("dark"); } catch {}`}
         </Script>
-        <div className="portal-layout">
-          <DesktopSidebar />
-          <div className="portal-main">
-            <main className="portal-content">{children}</main>
+        <MotionProvider>
+          <div className="portal-shell">
+            <DesktopUtilityBar />
+            <div className="portal-layout">
+              <DesktopSidebar />
+              <div className="portal-main">
+                <main className="portal-content">{children}</main>
+              </div>
+              <MobileBottomNav />
+            </div>
           </div>
-          <MobileBottomNav />
-        </div>
+        </MotionProvider>
       </body>
     </html>
   );
