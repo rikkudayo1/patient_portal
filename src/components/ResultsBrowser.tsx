@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { Activity, AlertTriangle, ArrowRight, Check, ChevronRight, Clock3, FileCheck2, FlaskConical, HeartPulse, ListChecks, SlidersHorizontal, Timer, Waves, X } from "lucide-react";
+import { Activity, AlertTriangle, ArrowRight, CalendarDays, Check, ChevronRight, Clock3, FileCheck2, FlaskConical, HeartPulse, ListChecks, SlidersHorizontal, Timer, Waves, X } from "lucide-react";
 import ResultStatusPill from "@/components/ResultStatusPill";
 import MotionReveal from "@/components/MotionReveal";
 import { MotionGroup, MotionItem } from "@/components/MotionGroup";
@@ -12,7 +12,7 @@ import { DateBadge } from "@/components/AppointmentList";
 
 type TestFilter = "all" | "ecg" | "lab";
 
-const filterOptions: Array<{ value: TestFilter; label: string; Icon: typeof Activity }> = [
+const filterOptions: FilterOption<TestFilter>[] = [
   { value: "all", label: "All tests", Icon: ListChecks },
   { value: "ecg", label: "ECG", Icon: Activity },
   { value: "lab", label: "Blood test", Icon: FlaskConical },
@@ -28,38 +28,71 @@ export default function ResultsBrowser({ results }: { results: MedicalResult[] }
   const [latest, ...earlier] = visible;
   const groups = groupResultsByMonth(earlier);
 
-  const stats = [
-    { label: "Reports", value: visible.length, Icon: FileCheck2, tone: "solid" },
-    { label: "Reviewed", value: visible.filter((r) => isReleased(r.status) && r.status !== "REFERRED" && r.status !== "NEEDS_RETAKE").length, Icon: Check, tone: "mint" },
-    { label: "Needs follow-up", value: visible.filter((r) => r.status === "REFERRED" || r.status === "NEEDS_RETAKE").length, Icon: AlertTriangle, tone: "amber" },
-    { label: "Awaiting review", value: visible.filter((r) => r.status === "PENDING_REVIEW").length, Icon: Clock3, tone: "sky" },
+  const reviewed = visible.filter((r) => isReleased(r.status) && r.status !== "REFERRED" && r.status !== "NEEDS_RETAKE").length;
+  const followUp = visible.filter((r) => r.status === "REFERRED" || r.status === "NEEDS_RETAKE").length;
+  const awaiting = visible.filter((r) => r.status === "PENDING_REVIEW").length;
+  const pct = (n: number) => (visible.length ? (n / visible.length) * 100 : 0);
+  const breakdown = [
+    { key: "reviewed", label: "Reviewed", value: reviewed, Icon: Check },
+    { key: "followup", label: "Needs follow-up", value: followUp, Icon: AlertTriangle },
+    { key: "awaiting", label: "Awaiting review", value: awaiting, Icon: Clock3 },
   ];
+  const [a, b, c] = [pct(reviewed), pct(reviewed + followUp), pct(reviewed + followUp + awaiting)];
+  const ring = `conic-gradient(var(--ring-reviewed) 0 ${a}%, var(--ring-followup) ${a}% ${b}%, var(--ring-awaiting) ${b}% ${c}%, var(--ring-empty) ${c}% 100%)`;
 
   return (
     <>
-      <div className="results-toolbar">
-        <p aria-live="polite" className="results-toolbar-count">
-          Showing <strong>{visible.length}</strong> {visible.length === 1 ? "report" : "reports"}{filter !== "all" && <> · {typeLabel[filter]}</>}
-        </p>
-        <div className="results-toolbar-actions">
-          {filter !== "all" && (
-            <button className="filter-chip" onClick={() => setFilter("all")} type="button">
-              {typeLabel[filter]} <X aria-hidden="true" size={14} /><span className="sr-only">, clear filter</span>
-            </button>
-          )}
-          <FilterMenu counts={counts} onChange={setFilter} value={filter} />
-        </div>
-      </div>
-
-      <div aria-label="Results summary" className="results-stats" role="group">
-        {stats.map(({ label, value, Icon, tone }) => (
-          <div className={`results-stat results-stat-${tone}`} key={label}>
-            <span aria-hidden="true" className="results-stat-icon"><Icon size={17} /></span>
-            <strong>{value}</strong>
-            <span>{label}</span>
+      <section aria-labelledby="results-overview-heading" className="results-overview">
+        <div className="results-overview-head">
+          <div>
+            <h2 id="results-overview-heading">Overview</h2>
+            <p aria-live="polite" className="results-toolbar-count">
+              Showing <strong>{visible.length}</strong> {visible.length === 1 ? "report" : "reports"}{filter !== "all" && <> · {typeLabel[filter]}</>}
+            </p>
           </div>
-        ))}
-      </div>
+          <div className="results-toolbar-actions">
+            {filter !== "all" && (
+              <button className="filter-chip" onClick={() => setFilter("all")} type="button">
+                {typeLabel[filter]} <X aria-hidden="true" size={14} /><span className="sr-only">, clear filter</span>
+              </button>
+            )}
+            <FilterMenu counts={counts} onChange={setFilter} options={filterOptions} title="Test type" value={filter} />
+          </div>
+        </div>
+
+        <div className="results-overview-body">
+          <div aria-label={`${reviewed} reviewed, ${followUp} need follow-up, ${awaiting} awaiting review`} className="results-ring" role="img" style={{ background: ring }}>
+            <span className="results-ring-center"><strong>{visible.length}</strong><small>{visible.length === 1 ? "report" : "reports"}</small></span>
+          </div>
+
+          <ul className="results-breakdown">
+            {breakdown.map(({ key, label, value, Icon }) => (
+              <li className={`results-breakdown-item results-breakdown-${key}`} key={key}>
+                <span aria-hidden="true" className="results-breakdown-icon"><Icon size={15} /></span>
+                <span className="results-breakdown-label">{label}</span>
+                <strong>{value}</strong>
+                <span aria-hidden="true" className="results-breakdown-bar"><span style={{ width: `${pct(value)}%` }} /></span>
+              </li>
+            ))}
+          </ul>
+
+          <div className="results-types">
+            <p className="results-types-title">By test type</p>
+            <div className="results-types-grid">
+              {(["ecg", "lab"] as const).map((type) => {
+                const TypeIcon = type === "ecg" ? Activity : FlaskConical;
+                return (
+                  <button aria-pressed={filter === type} className="results-type" key={type} onClick={() => setFilter(filter === type ? "all" : type)} type="button">
+                    <span aria-hidden="true" className={`results-type-icon results-type-icon-${type}`}><TypeIcon size={17} /></span>
+                    <span className="results-type-copy"><strong>{counts[type]}</strong><small>{typeLabel[type]}</small></span>
+                  </button>
+                );
+              })}
+            </div>
+            {latest && <p className="results-types-latest"><CalendarDays aria-hidden="true" size={14} /> Last report {formatResultDate(latest.date)}</p>}
+          </div>
+        </div>
+      </section>
 
       {latest ? (
         <MotionReveal key={`latest-${filter}`}>
@@ -154,7 +187,10 @@ export function ResultRow({ result, showDate = false }: { result: MedicalResult;
   );
 }
 
-function FilterMenu({ value, counts, onChange }: { value: TestFilter; counts: Record<TestFilter, number>; onChange: (value: TestFilter) => void }) {
+export type FilterOption<T extends string> = { value: T; label: string; Icon: typeof Activity };
+
+/** Filter button with a menu of single-choice options. The first option means "no filter". */
+export function FilterMenu<T extends string>({ value, options, counts, title, onChange }: { value: T; options: FilterOption<T>[]; counts: Record<T, number>; title: string; onChange: (value: T) => void }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -163,15 +199,15 @@ function FilterMenu({ value, counts, onChange }: { value: TestFilter; counts: Re
 
   useEffect(() => {
     if (!open) return;
-    itemRefs.current[filterOptions.findIndex((option) => option.value === value)]?.focus();
+    itemRefs.current[options.findIndex((option) => option.value === value)]?.focus();
     function closeOnOutsideClick(event: PointerEvent) {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     }
     document.addEventListener("pointerdown", closeOnOutsideClick);
     return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
-  }, [open, value]);
+  }, [open, options, value]);
 
-  function choose(next: TestFilter) {
+  function choose(next: T) {
     onChange(next);
     setOpen(false);
     buttonRef.current?.focus();
@@ -182,7 +218,7 @@ function FilterMenu({ value, counts, onChange }: { value: TestFilter; counts: Re
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
-      itemRefs.current[(index + step + filterOptions.length) % filterOptions.length]?.focus();
+      itemRefs.current[(index + step + options.length) % options.length]?.focus();
     } else if (event.key === "Escape" || event.key === "Tab") {
       setOpen(false);
       if (event.key === "Escape") buttonRef.current?.focus();
@@ -195,18 +231,18 @@ function FilterMenu({ value, counts, onChange }: { value: TestFilter; counts: Re
         aria-controls={open ? menuId : undefined}
         aria-expanded={open}
         aria-haspopup="menu"
-        className={value === "all" ? "filter-button" : "filter-button filter-button-active"}
+        className={value === options[0].value ? "filter-button" : "filter-button filter-button-active"}
         onClick={() => setOpen((current) => !current)}
         ref={buttonRef}
         type="button"
       >
         <SlidersHorizontal aria-hidden="true" size={16} /> Filter
-        {value !== "all" && <span aria-label="1 filter on" className="filter-button-badge">1</span>}
+        {value !== options[0].value && <span aria-label="1 filter on" className="filter-button-badge">1</span>}
       </button>
       {open && (
-        <div aria-label="Filter by test type" className="filter-popover" id={menuId} onKeyDown={handleMenuKeyDown} role="menu">
-          <p className="filter-popover-title" role="presentation">Test type</p>
-          {filterOptions.map(({ value: optionValue, label, Icon }, index) => (
+        <div aria-label={`Filter by ${title.toLowerCase()}`} className="filter-popover" id={menuId} onKeyDown={handleMenuKeyDown} role="menu">
+          <p className="filter-popover-title" role="presentation">{title}</p>
+          {options.map(({ value: optionValue, label, Icon }, index) => (
             <button
               aria-checked={value === optionValue}
               className={value === optionValue ? "filter-option filter-option-selected" : "filter-option"}

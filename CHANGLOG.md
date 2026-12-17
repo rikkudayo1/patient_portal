@@ -23,8 +23,9 @@ This file records the project changes consolidated from the portal’s implement
 - Sidebar card showing the next visit, and a Records link in the sidebar.
 - Appointments page redesign: Upcoming/Past tabs with counts, a large Next visit card with a date badge, countdown (Tomorrow, In 3 weeks), clinician, clinic, location and notes, upcoming and past visits as date-badge rows grouped by month, and a side calendar with the selected day's visits.
 - More sample appointments (a January blood test and two past ECG visits), with the November and August ECG reports linked to their visits.
-- Records page redesign: summary tiles (past visits, test reports, last visit) and one timeline grouped by month. Each past visit shows its linked reports as chips; reports without a visit appear as their own dated rows.
+- Records page redesign: an Overview card (last visit with how long ago, visit and report counts, and a 12-month activity chart whose bars jump to that month), then one timeline of month folders that fold and unfold. The two newest months start open. Each past visit shows its linked reports as chips; reports without a visit appear as their own dated rows.
 - Results page Filter button to show all tests, ECG only, or blood tests only, with a count per type and a removable filter chip.
+- Records page Filter button (all records, visits, ECG, blood test, needs follow-up). Visits stay when they have a matching report, showing only those reports; empty months hide and the activity bars follow the filter.
 - Two older reviewed ECGs in the demo data, so the trend chart has history.
 
 ### Changed
@@ -33,7 +34,7 @@ This file records the project changes consolidated from the portal’s implement
 - Layout by screen size: phones keep a header plus a floating bottom bar; tablets get an icon-only sidebar and the top bar; desktops (1100px and up) get the full sidebar; wide screens (1320px and up) put the calendar column beside the dashboard.
 - Sign-in and sign-up pages use a split layout on larger screens, with a blue brand panel beside the form.
 - The appointment calendar is now a shared component used by both Appointments and Home.
-- Results page layout: four summary tiles (reports, reviewed, needs follow-up, awaiting review), a wide latest-result card with key ECG measurements beside it, and earlier reports as compact rows grouped by month.
+- Results page layout: an Overview card with a status ring (reviewed, needs follow-up, awaiting review) and progress bars, test-type buttons (ECG, blood test) that double as quick filters, and the last report date; then a wide latest-result card with key ECG measurements beside it, and earlier reports as compact rows grouped by month.
 - Results, records, appointment results, and the home greeting now come from the signed-in patient's own data and stream in behind loading placeholders.
 - Result status pills show the review state (Reviewed, Referred, Repeat test, Awaiting review) instead of a fixed "Completed".
 - Refined responsive layouts and alignment for appointment, result, and overview cards across mobile, tablet, and desktop sizes.
