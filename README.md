@@ -1,6 +1,6 @@
 # BioCare Patient Portal
 
-A responsive, frontend-only patient portal for browsing appointments, test results, medical records, and profile details. The app uses sample data and browser storage; it does not connect to a healthcare backend in this version.
+A responsive patient portal for browsing appointments, test results, medical records, and profile details. Patients sign in to see the ECG reports their doctor has reviewed in the doctor-side app. This version runs against an in-memory mock of the doctor-side backend; it doesn't connect to the real backend yet.
 
 ## Getting started
 
@@ -26,7 +26,9 @@ Open [http://localhost:3000](http://localhost:3000).
 
 | Route | Description |
 | --- | --- |
-| `/` | Home overview, quick links, and health tip |
+| `/login` | Sign in with email and password |
+| `/signup` | Link a clinic patient record (Thai ID + date of birth), then create a login |
+| `/` | Dashboard: heart-trend chart, latest ECG tiles, next steps, calendar and upcoming visits |
 | `/appointments` | Upcoming calendar, selected-date visits, and past visit history |
 | `/appointments/[id]` | Appointment details, notes, results, and available actions |
 | `/results` | Latest test result and earlier reports |
@@ -34,11 +36,26 @@ Open [http://localhost:3000](http://localhost:3000).
 | `/records` | Past visits and test reports in one place |
 | `/profile` | Editable personal and health details |
 
-The Past appointments view groups visits into collapsible month accordions. Each month can be opened independently.
+The Upcoming view shows the next visit with a countdown, later visits, and a calendar. The Past view lists earlier visits grouped by month.
+
+## Sign-in and mock data
+
+Every portal page requires a signed-in patient: `src/proxy.ts` redirects signed-out visitors to `/login`. Sessions live in an httpOnly `patient_session` cookie.
+
+The mock backend (`src/lib/api/mock.ts`) keeps accounts, sessions, patient records, and ECG reports in server memory. Restarting the dev server signs everyone out and removes accounts created through sign-up. Seed data is in `src/lib/mock/seed.ts`, including a demo sign-in and an unclaimed record you can sign up with.
+
+Patients only see results from their own record. An ECG report shows no findings until a doctor has reviewed it.
+
+### Connecting the real backend
+
+The doctor-side backend (bioelectric-backend, FastAPI) has clinician login and per-patient report history, but no patient accounts yet. To go live, replace the function bodies in `src/lib/api/mock.ts` with calls to the backend; the header comment there lists the endpoint each one maps to. The backend still needs:
+
+- a patient role, and a sign-up endpoint that matches `id_card` + `dob` to an unclaimed patient record
+- a patient-scoped `GET /me/reports` that only returns the caller's own reports
 
 ## Data and browser storage
 
-Appointments, test reports, and default profile details are defined in `src/lib/portal-data.ts` and `src/lib/profile-data.ts`. Profile edits are saved in this browser’s local storage under `patient-portal-personal-details`. The selected light or dark theme is stored under `patient-portal-theme`.
+Appointments and default profile details are defined in `src/lib/portal-data.ts` and `src/lib/profile-data.ts`; test reports come from the mock API. Profile edits are saved in this browser’s local storage under `patient-portal-personal-details`. The selected light or dark theme is stored under `patient-portal-theme`.
 
 ## Tech stack
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Bell, ChevronLeft, HeartPulse } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import { PortalSearchSheetButton } from "@/components/PortalSearch";
 
 type PageHeaderProps = {
   title?: string;
@@ -9,22 +10,28 @@ type PageHeaderProps = {
   showBrand?: boolean;
 };
 
+/**
+ * Phone: a sticky bar with back/brand, title, search and theme toggle.
+ * Tablet and desktop: only the back link for nested pages (the top utility bar covers the rest).
+ */
 export default function PageHeader({ title, backHref, showNotification = false, showBrand = false }: PageHeaderProps) {
+  const classes = ["page-header", backHref && "page-header-with-back", backHref === "/" && "page-header-top-level"].filter(Boolean).join(" ");
   return (
-    <header className={`page-header${backHref ? " page-header-with-back" : ""}`}>
+    <header className={classes}>
       <div className="header-leading">
         {backHref ? (
-          <Link aria-label="Go back" className="header-back" href={backHref}><ChevronLeft size={22} /></Link>
+          <Link aria-label="Go back" className="header-back" href={backHref}><ChevronLeft size={20} /></Link>
         ) : showBrand ? (
           <Link aria-label="BioCare home" className="mobile-brand" href="/">
-            <span className="brand-mark"><HeartPulse aria-hidden="true" size={19} /></span>
+            <span className="brand-mark"><HeartPulse aria-hidden="true" size={18} /></span>
             <span>BioCare</span>
           </Link>
         ) : <span aria-hidden="true" className="header-leading-empty" />}
       </div>
       {title && <h1>{title}</h1>}
       <div className="header-actions">
-        {showNotification && <button aria-label="Notifications" className="icon-button" type="button"><Bell size={19} /></button>}
+        <PortalSearchSheetButton />
+        {showNotification && <button aria-label="Notifications" className="icon-button" type="button"><Bell size={18} /></button>}
         <ThemeToggle />
       </div>
     </header>

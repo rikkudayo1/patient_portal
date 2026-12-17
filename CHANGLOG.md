@@ -7,21 +7,36 @@ This file records the project changes consolidated from the portal’s implement
 ### Added
 
 - Responsive portal navigation with desktop sidebar, mobile bottom navigation, and persistent light/dark theme selection.
-- Home overview cards for the next appointment and latest test result, four quick links, and a heart-health tip.
 - Upcoming appointment calendar with today and visit-date indicators, a selected-date panel, and a separate Next Visit card.
-- Past appointment history grouped into independently expandable month accordions, plus a Latest Visit card.
 - Appointment detail pages with visit information, notes, related test results, and status-aware appointment actions.
 - Results overview with latest and earlier reports, report detail pages, and links to related appointments.
 - Medical Records page combining past visits and test reports.
 - Editable profile details for name, birthdate, blood type, height, and weight, saved in browser storage.
 - Shared desktop utility bar for BioCare branding, theme selection, notifications, and profile access.
 - Motion-powered section reveals, staggered card entrances, and interaction feedback across portal screens.
+- Sign-in and sign-up pages. Sign-up links an account to a clinic patient record by Thai ID card number and date of birth, then creates an email and password login. Sessions use an httpOnly cookie, and `src/proxy.ts` sends signed-out visitors to `/login`.
+- Mock API layer (`src/lib/api/`) shaped like the doctor-side backend's patient and ECG report data, with seed data in `src/lib/mock/seed.ts`. It is the one place to swap in real backend calls.
+- ECG report details for patients: review status, reviewing doctor and date, doctor's note, plain-language summary, next step and referral destination, rhythm, and heart rate / PR / QRS / QT / QTc / axis with usual ranges. Reports awaiting doctor review show no findings.
+- Sign-out in the desktop utility bar and on the Profile page.
+- Dashboard-style Home: a heart-trend chart (heart rate, QTc, PR across reviewed ECGs, with the usual range shaded), colored stat tiles from the latest reviewed ECG, a Next steps checklist, and a right-hand column with a month calendar, upcoming visits and the latest result.
+- Search in the top bar (a full-screen sheet on phones) across the signed-in patient's results and their appointments, with keyboard navigation.
+- Sidebar card showing the next visit, and a Records link in the sidebar.
+- Appointments page redesign: Upcoming/Past tabs with counts, a large Next visit card with a date badge, countdown (Tomorrow, In 3 weeks), clinician, clinic, location and notes, upcoming and past visits as date-badge rows grouped by month, and a side calendar with the selected day's visits.
+- More sample appointments (a January blood test and two past ECG visits), with the November and August ECG reports linked to their visits.
+- Records page redesign: summary tiles (past visits, test reports, last visit) and one timeline grouped by month. Each past visit shows its linked reports as chips; reports without a visit appear as their own dated rows.
+- Results page Filter button to show all tests, ECG only, or blood tests only, with a count per type and a removable filter chip.
+- Two older reviewed ECGs in the demo data, so the trend chart has history.
 
 ### Changed
 
+- Restyled every page in a dashboard look: soft grey-blue background, rounded white cards, solid-blue highlight panels, tinted stat tiles, pill-shaped navigation and round icon buttons. Colors come from shared tokens, so dark mode follows automatically.
+- Layout by screen size: phones keep a header plus a floating bottom bar; tablets get an icon-only sidebar and the top bar; desktops (1100px and up) get the full sidebar; wide screens (1320px and up) put the calendar column beside the dashboard.
+- Sign-in and sign-up pages use a split layout on larger screens, with a blue brand panel beside the form.
+- The appointment calendar is now a shared component used by both Appointments and Home.
+- Results page layout: four summary tiles (reports, reviewed, needs follow-up, awaiting review), a wide latest-result card with key ECG measurements beside it, and earlier reports as compact rows grouped by month.
+- Results, records, appointment results, and the home greeting now come from the signed-in patient's own data and stream in behind loading placeholders.
+- Result status pills show the review state (Reviewed, Referred, Repeat test, Awaiting review) instead of a fixed "Completed".
 - Refined responsive layouts and alignment for appointment, result, and overview cards across mobile, tablet, and desktop sizes.
-- Refined the desktop sidebar with a Workspace label, icon tiles, a clearer active state, and a redesigned support card.
-- Tuned Home page spacing and removed the empty desktop page-header row.
 - Constrained result card widths and added compact summary truncation for long report descriptions.
 - Past appointments no longer show upcoming-only actions; their history is organized by month.
 - Added a desktop and tablet back button to report details.

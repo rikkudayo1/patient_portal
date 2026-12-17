@@ -1,3 +1,5 @@
+import type { ResultStatus } from "@/lib/result-status";
+
 export type AppointmentStatus = "Upcoming" | "Past";
 
 export type Appointment = {
@@ -14,15 +16,38 @@ export type Appointment = {
   notes: string;
 };
 
+export type MeasurementRow = {
+  label: string;
+  unit: string;
+  normal: [number, number];
+  explainer: string;
+  value: number | null;
+  inRange: boolean | null;
+  unavailableReason?: string;
+};
+
+export type EcgDetail = {
+  /** False until a doctor has reviewed the report; nothing clinical is shown before that. */
+  released: boolean;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  doctorNote?: string;
+  recommendedAction?: string;
+  rhythm?: string;
+  referralDestination?: string;
+  measurements: MeasurementRow[];
+};
+
 export type MedicalResult = {
   id: string;
   appointmentId?: string;
   title: string;
   date: string;
-  status: "Completed";
+  status: ResultStatus;
   summary: string;
   detail: string;
   type: "ecg" | "lab";
+  ecg?: EcgDetail;
 };
 
 export const appointments: Appointment[] = [
@@ -65,28 +90,44 @@ export const appointments: Appointment[] = [
     status: "Past",
     notes: "Routine annual health review.",
   },
-];
-
-export const results: MedicalResult[] = [
   {
-    id: "ecg-report",
-    appointmentId: "annual-visit",
-    title: "ECG Report",
-    date: "2026-12-04",
-    status: "Completed",
-    summary: "Heart rhythm is within the expected range.",
-    detail: "Your ECG has been reviewed by the care team. Please discuss any questions at your next appointment.",
-    type: "ecg",
+    id: "blood-test-jan",
+    dateISO: "2027-01-22",
+    date: "Friday, January 22, 2027",
+    time: "8:00 AM",
+    endTime: "8:20 AM",
+    clinic: "Laboratory",
+    clinician: "Lab team",
+    location: "Building C, Ground floor",
+    kind: "Blood test",
+    status: "Upcoming",
+    notes: "Fast for 8 hours before your test. Water is fine.",
   },
   {
-    id: "blood-test",
-    appointmentId: "annual-visit",
-    title: "Blood Test",
-    date: "2026-11-26",
-    status: "Completed",
-    summary: "Your results are ready to review.",
-    detail: "The blood panel is complete and ready for discussion with your clinician.",
-    type: "lab",
+    id: "ecg-test-nov",
+    dateISO: "2026-11-10",
+    date: "Tuesday, November 10, 2026",
+    time: "8:30 AM",
+    endTime: "9:00 AM",
+    clinic: "Heart & Wellness Center",
+    clinician: "Dr. Somchai J.",
+    location: "Building B, Floor 1",
+    kind: "ECG test",
+    status: "Past",
+    notes: "Resting 12-lead ECG.",
+  },
+  {
+    id: "ecg-test-aug",
+    dateISO: "2026-08-20",
+    date: "Thursday, August 20, 2026",
+    time: "9:00 AM",
+    endTime: "9:30 AM",
+    clinic: "Heart & Wellness Center",
+    clinician: "Dr. Mali P.",
+    location: "Building B, Floor 1",
+    kind: "Routine ECG",
+    status: "Past",
+    notes: "Routine heart check.",
   },
 ];
 
@@ -120,11 +161,8 @@ export function groupAppointmentsByMonth(items: Appointment[]) {
   }));
 }
 
-export function getResult(id: string) {
-  return results.find((result) => result.id === id);
-}
 
-export function sortResultsNewestFirst(items: MedicalResult[] = results) {
+export function sortResultsNewestFirst(items: MedicalResult[]) {
   return [...items].sort((left, right) => right.date.localeCompare(left.date));
 }
 

@@ -1,9 +1,12 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Building2, CalendarDays, Clock3, MapPin, Stethoscope } from "lucide-react";
 import AppointmentActions from "@/components/AppointmentActions";
 import PageHeader from "@/components/PageHeader";
 import AppointmentResults from "@/components/AppointmentResults";
-import { appointments, getAppointment, results } from "@/lib/portal-data";
+import CardSkeleton from "@/components/CardSkeleton";
+import { appointments, getAppointment } from "@/lib/portal-data";
+import { getMyResults } from "@/lib/patient-data";
 import MotionReveal from "@/components/MotionReveal";
 
 export function generateStaticParams() { return appointments.map(({ id }) => ({ id })); }
@@ -24,10 +27,15 @@ export default async function AppointmentDetailPage({ params }: PageProps<"/appo
       </section></MotionReveal>
       <MotionReveal delay={0.1}><section className="notes-card"><span className="notes-heading"><Building2 size={17} /> Appointment notes</span><p>{appointment.notes}</p></section></MotionReveal>
       {appointment.status === "Past" ? (
-        <MotionReveal delay={0.12}><AppointmentResults results={results.filter((result) => result.appointmentId === appointment.id)} /></MotionReveal>
+        <MotionReveal delay={0.12}><Suspense fallback={<CardSkeleton />}><VisitResults appointmentId={appointment.id} /></Suspense></MotionReveal>
       ) : (
         <MotionReveal delay={0.12}><AppointmentActions /></MotionReveal>
       )}
     </div>
   );
+}
+
+async function VisitResults({ appointmentId }: { appointmentId: string }) {
+  const results = await getMyResults();
+  return <AppointmentResults results={results.filter((result) => result.appointmentId === appointmentId)} />;
 }

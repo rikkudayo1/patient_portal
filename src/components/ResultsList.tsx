@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Activity, ArrowRight, Check, FlaskConical } from "lucide-react";
+import { Activity, ArrowRight, FlaskConical } from "lucide-react";
+import ResultStatusPill from "@/components/ResultStatusPill";
 import { formatResultDate, getAppointment, type MedicalResult } from "@/lib/portal-data";
 import { MotionGroup, MotionItem } from "@/components/MotionGroup";
 
@@ -16,7 +17,7 @@ export function ResultCard({ result, featured = false, showAppointment = true }:
       <div className="result-card-main">
         <div className="result-icon"><Icon aria-hidden="true" size={featured ? 28 : 25} /></div>
         <div className="result-title-wrap">
-          <span className="status-pill status-green"><Check aria-hidden="true" size={13} /> {result.status}</span>
+          <ResultStatusPill status={result.status} />
           <h2>{result.title}</h2>
           <p>{formatResultDate(result.date)}</p>
         </div>
