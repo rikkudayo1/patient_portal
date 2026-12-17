@@ -8,9 +8,10 @@ import ResultStatusPill from "@/components/ResultStatusPill";
 import CardSkeleton from "@/components/CardSkeleton";
 import HeartTrendChart, { type TrendPoint } from "@/components/HeartTrendChart";
 import HomeCalendar from "@/components/HomeCalendar";
-import { appointments, formatResultDate, sortAppointmentsByDate, type MedicalResult } from "@/lib/portal-data";
+import { appointments, formatResultDate, sortAppointmentsByDate, type MeasurementRow, type MedicalResult } from "@/lib/portal-data";
 import { getMyResults } from "@/lib/patient-data";
 import { getCurrentUser } from "@/lib/session";
+import { resultStatusDisplay } from "@/lib/result-status";
 
 const upcomingAppointments = sortAppointmentsByDate(appointments.filter((appointment) => appointment.status === "Upcoming"));
 
@@ -21,13 +22,23 @@ export default function Home() {
       <div className="dashboard">
         <div className="dashboard-main">
           <MotionReveal>
-            <section className="dashboard-hello">
-              <div>
-                <p className="eyebrow">YOUR HEALTH DASHBOARD</p>
-                <h1>Hello, <Suspense fallback="there"><FirstName /></Suspense></h1>
-                <p>Here’s how your heart checks are looking.</p>
+            <section aria-labelledby="hello-heading" className="dashboard-hello">
+              <svg aria-hidden="true" className="dashboard-hello-art" preserveAspectRatio="xMaxYMid slice" viewBox="0 0 800 220">
+                <circle cx="720" cy="-10" fill="#fff" opacity=".08" r="170" />
+                <g fill="none" stroke="#fff" strokeLinecap="round" strokeWidth="1.2" opacity=".32">
+                  <path d="M820 150 C 740 156, 700 196, 708 240" />
+                  <path d="M820 120 C 720 128, 668 176, 676 240" />
+                  <path d="M820 90 C 700 100, 636 156, 644 240" />
+                  <path d="M560 -10 C 566 30, 610 52, 650 44 S 720 10, 730 -10" />
+                </g>
+                <g fill="#fff" opacity=".5">
+                  {[0, 1, 2, 3].flatMap((col) => [0, 1, 2].map((row) => <circle cx={760 + col * 12} cy={150 + row * 12} key={`${col}-${row}`} r="1.8" />))}
+                </g>
+              </svg>
+              <div className="dashboard-hello-copy">
+                <Suspense fallback={<><p className="dashboard-hello-date">Your health dashboard</p><h1 id="hello-heading">Hello there</h1></>}><HelloDetails /></Suspense>
               </div>
-              <Link className="primary-button" href="/appointments"><CalendarPlus aria-hidden="true" size={17} /> Book appointment</Link>
+              <Link className="dashboard-hello-action" href="/appointments"><CalendarPlus aria-hidden="true" size={17} /> Book appointment</Link>
             </section>
           </MotionReveal>
 
@@ -86,9 +97,41 @@ function shortDate(longDate: string) {
   return longDate.replace(/^\w+,\s*/, "").replace(/,\s*\d{4}$/, "");
 }
 
-async function FirstName() {
-  const user = await getCurrentUser();
-  return user.name.split(" ")[0];
+async function HelloDetails() {
+  const [user, results] = await Promise.all([getCurrentUser(), getMyResults()]);
+  const today = new Date();
+  const todayISO = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const nextVisit = upcomingAppointments.find((appointment) => appointment.dateISO >= todayISO);
+  const latest = results[0];
+
+  return (
+    <>
+      <p className="dashboard-hello-date">{today.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
+      <h1 id="hello-heading">Hello, {user.name.split(" ")[0]}</h1>
+      <p className="dashboard-hello-text">Here’s how your heart checks are looking.</p>
+      <div className="dashboard-hello-chips">
+        {nextVisit && (
+          <Link className="dashboard-hello-chip" href={`/appointments/${nextVisit.id}`}>
+            <CalendarCheck2 aria-hidden="true" size={15} />
+            <span>Next visit <strong>{daysUntil(todayISO, nextVisit.dateISO)}</strong> · {nextVisit.time}</span>
+          </Link>
+        )}
+        {latest && (
+          <Link className="dashboard-hello-chip" href={`/results/${latest.id}`}>
+            <Activity aria-hidden="true" size={15} />
+            <span>Latest result <strong>{resultStatusDisplay[latest.status].label}</strong></span>
+          </Link>
+        )}
+      </div>
+    </>
+  );
+}
+
+function daysUntil(fromISO: string, toISO: string) {
+  const days = Math.round((Date.parse(toISO) - Date.parse(fromISO)) / 86_400_000);
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  return days < 14 ? `in ${days} days` : `in ${Math.round(days / 7)} weeks`;
 }
 
 /** ECGs a doctor has signed off with measurements, newest first. */
@@ -120,27 +163,58 @@ async function HealthTiles() {
 
   const heartRate = measurement(latest, "Heart rate");
   const qtc = measurement(latest, "QTc (corrected QT)");
-  const tiles = [
-    { label: "Heart rate", value: heartRate?.value ?? "—", unit: "bpm", Icon: HeartPulse, tone: "solid" },
-    { label: "Rhythm", value: latest.ecg?.rhythm ?? "Not recorded", unit: "", Icon: Waves, tone: "plain" },
-    { label: "QTc", value: qtc?.value ?? "—", unit: "ms", Icon: Timer, tone: qtc?.inRange === false ? "amber" : "mint" },
-    { label: "Last ECG", value: formatResultDate(latest.date).replace(/,\s*\d{4}$/, ""), unit: "", Icon: CalendarCheck2, tone: "sky" },
-  ];
+  const daysAgo = Math.round((new Date().getTime() - Date.parse(`${latest.date}T12:00:00`)) / 86_400_000);
+  const href = `/results/${latest.id}`;
 
   return (
-    <MotionGroup className="stat-tiles" stagger={0.05}>
-      {tiles.map(({ label, value, unit, Icon, tone }) => (
-        <MotionItem className="motion-list-item" key={label}>
-          <Link className={`stat-tile stat-tile-${tone}`} href={`/results/${latest.id}`}>
-            <span aria-hidden="true" className="stat-tile-icon"><Icon size={19} /></span>
-            <span className="stat-tile-copy">
-              <span className="stat-tile-label">{label}</span>
-              <strong className={typeof value === "string" && value.length > 10 ? "stat-tile-value stat-tile-value-text" : "stat-tile-value"}>{value}{unit && <small> {unit}</small>}</strong>
-            </span>
-          </Link>
-        </MotionItem>
-      ))}
+    <MotionGroup className="vital-cards" stagger={0.05}>
+      <MotionItem className="motion-list-item"><MeasureCard accent="rose" href={href} Icon={HeartPulse} label="Heart rate" row={heartRate} /></MotionItem>
+      <MotionItem className="motion-list-item">
+        <Link className="vital-card" href={href}>
+          <span className="vital-head"><span aria-hidden="true" className="vital-icon vital-icon-violet"><Waves size={16} /></span><span className="vital-label">Rhythm</span></span>
+          <strong className="vital-value vital-value-text">{latest.ecg?.rhythm ?? "Not recorded"}</strong>
+          <span className="vital-foot">Read by your doctor from this ECG</span>
+        </Link>
+      </MotionItem>
+      <MotionItem className="motion-list-item"><MeasureCard accent="teal" href={href} Icon={Timer} label="QTc" row={qtc} /></MotionItem>
+      <MotionItem className="motion-list-item">
+        <Link className="vital-card" href={href}>
+          <span className="vital-head"><span aria-hidden="true" className="vital-icon vital-icon-slate"><CalendarCheck2 size={16} /></span><span className="vital-label">Last ECG</span></span>
+          <strong className="vital-value vital-value-text">{formatResultDate(latest.date).replace(/,\s*\d{4}$/, "")}</strong>
+          <span className="vital-foot">{daysAgo <= 0 ? "Today" : daysAgo === 1 ? "Yesterday" : `${daysAgo} days ago`} · <span className="vital-link">View report <ArrowRight aria-hidden="true" size={13} /></span></span>
+        </Link>
+      </MotionItem>
     </MotionGroup>
+  );
+}
+
+/** A measurement with its value placed on the usual range. */
+function MeasureCard({ label, row, Icon, accent, href }: { label: string; row?: MeasurementRow; Icon: typeof HeartPulse; accent: string; href: string }) {
+  const value = row?.value ?? null;
+  const [low, high] = row?.normal ?? [0, 1];
+  const span = high - low;
+  const [min, max] = [low - span * 0.6, high + span * 0.6];
+  const at = (n: number) => `${Math.min(100, Math.max(0, ((n - min) / (max - min)) * 100))}%`;
+  const status = value === null ? null : row?.inRange ? "In range" : value < low ? "Below range" : "Above range";
+
+  return (
+    <Link className="vital-card" href={href}>
+      <span className="vital-head">
+        <span aria-hidden="true" className={`vital-icon vital-icon-${accent}`}><Icon size={16} /></span>
+        <span className="vital-label">{label}</span>
+      </span>
+      <span className="vital-value-row">
+        <strong className="vital-value">{value ?? "—"}{value !== null && <small>{row?.unit}</small>}</strong>
+        {status && <span className={row?.inRange ? "vital-status" : "vital-status vital-status-warn"}>{status}</span>}
+      </span>
+      {row && (
+        <span aria-hidden="true" className="vital-range">
+          <span className="vital-range-band" style={{ left: at(low), right: `calc(100% - ${at(high)})` }} />
+          {value !== null && <span className={row.inRange ? "vital-range-dot" : "vital-range-dot vital-range-dot-warn"} style={{ left: at(value) }} />}
+        </span>
+      )}
+      {row && <span className="vital-foot">Usual range {low}–{high} {row.unit}</span>}
+    </Link>
   );
 }
 

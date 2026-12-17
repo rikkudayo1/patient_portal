@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
+import AuthPanel from "@/components/auth/AuthPanel";
 import SignupForm from "@/components/auth/SignupForm";
 
 export const metadata: Metadata = { title: "Create account · Patient Portal" };
 
 export default function SignupPage() {
   return (
-    <section aria-labelledby="signup-title" className="auth-card">
-      <p className="eyebrow">PATIENT PORTAL</p>
-      <h1 id="signup-title">Create your account</h1>
-      <p className="auth-intro">Your clinic registers you first. Then you can create a login here to see your results.</p>
-      <SignupForm />
-    </section>
+    <div className="auth-card">
+      <AuthPanel text="Your clinic registers you first. Link that record here to see your visits and heart test results in one place." title="Hello there!" />
+      <section aria-labelledby="signup-title" className="auth-form-side">
+        <h1 id="signup-title">Create account</h1>
+        <p className="auth-intro">Two quick steps: find your clinic record, then choose your login.</p>
+        <SignupForm />
+      </section>
+    </div>
   );
 }

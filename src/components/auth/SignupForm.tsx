@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, ArrowRight, LoaderCircle, UserPlus } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, IdCard, KeyRound, LoaderCircle, LockKeyhole, Mail, UserPlus } from "lucide-react";
 import { signUpAction, type FormState } from "@/app/(auth)/actions";
 import FormField from "@/components/auth/FormField";
 import PasswordInput from "@/components/auth/PasswordInput";
@@ -46,7 +46,7 @@ export default function SignupForm() {
 
       <fieldset className="auth-step" hidden={step !== 1}>
         <legend>Use the details your clinic has on file. They link this account to your test results.</legend>
-        <FormField error={idCardError} hint="13 digits, as shown on your Thai ID card." id="idCard" label="Thai ID card number">
+        <FormField error={idCardError} hint="13 digits, as shown on your Thai ID card." icon={IdCard} id="idCard" label="Thai ID card number">
           <input
             aria-describedby="idCard-message"
             aria-invalid={Boolean(idCardError)}
@@ -59,7 +59,7 @@ export default function SignupForm() {
             value={idCard}
           />
         </FormField>
-        <FormField error={dobError} id="dob" label="Date of birth">
+        <FormField error={dobError} icon={CalendarDays} id="dob" label="Date of birth">
           <input aria-describedby="dob-message" aria-invalid={Boolean(dobError)} autoComplete="bday" id="dob" name="dob" onChange={(event) => { setDob(event.target.value); setStepOneErrors((current) => ({ ...current, dob: undefined })); }} type="date" value={dob} />
         </FormField>
         <button className="auth-submit" onClick={continueToAccount} type="button">Continue <ArrowRight aria-hidden="true" size={17} /></button>
@@ -67,13 +67,13 @@ export default function SignupForm() {
 
       <fieldset className="auth-step" hidden={step !== 2}>
         <legend>You’ll use this email and password to sign in.</legend>
-        <FormField error={errors.email} id="email" label="Email">
+        <FormField error={errors.email} icon={Mail} id="email" label="Email">
           <input aria-describedby="email-message" aria-invalid={Boolean(errors.email)} autoComplete="email" id="email" inputMode="email" name="email" onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" type="email" value={email} />
         </FormField>
-        <FormField error={errors.password} hint="At least 8 characters." id="password" label="Password">
+        <FormField error={errors.password} hint="At least 8 characters." icon={LockKeyhole} id="password" label="Password">
           <PasswordInput aria-describedby="password-message" aria-invalid={Boolean(errors.password)} autoComplete="new-password" id="password" name="password" />
         </FormField>
-        <FormField error={errors.confirmPassword} id="confirmPassword" label="Confirm password">
+        <FormField error={errors.confirmPassword} icon={KeyRound} id="confirmPassword" label="Confirm password">
           <PasswordInput aria-describedby="confirmPassword-message" aria-invalid={Boolean(errors.confirmPassword)} autoComplete="new-password" id="confirmPassword" name="confirmPassword" />
         </FormField>
         <div className="auth-step-actions">

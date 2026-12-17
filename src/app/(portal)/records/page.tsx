@@ -1,8 +1,8 @@
 import { Suspense } from "react";
-import { FileText } from "lucide-react";
+import { FolderClock } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CardSkeleton from "@/components/CardSkeleton";
-import MotionReveal from "@/components/MotionReveal";
+import PageBanner from "@/components/PageBanner";
 import RecordsBrowser, { type RecordEntry } from "@/components/RecordsBrowser";
 import { appointments, type Appointment } from "@/lib/portal-data";
 import { getMyResults } from "@/lib/patient-data";
@@ -13,10 +13,7 @@ export default function MedicalRecordsPage() {
   return (
     <div className="page-stack">
       <PageHeader backHref="/" title="Medical Records" />
-      <MotionReveal><div className="page-intro">
-        <span className="intro-icon"><FileText aria-hidden="true" size={20} /></span>
-        <div><p className="eyebrow">YOUR HEALTH HISTORY</p><h1>Medical records</h1><p>Past visits and test reports in one timeline.</p></div>
-      </div></MotionReveal>
+      <PageBanner eyebrow="Your health history" Icon={FolderClock} text="Past visits and test reports in one timeline, grouped by month." title="Medical records" tone="amber" />
       <Suspense fallback={<CardSkeleton count={3} />}><RecordTimeline /></Suspense>
     </div>
   );
