@@ -34,6 +34,8 @@ This file records the project changes consolidated from the portal’s implement
 
 ### Changed
 
+- Sessions are HMAC-signed cookie tokens instead of server memory, so sign-in survives serverless hosts (Vercel) that run several instances. Production needs a `SESSION_SECRET` environment variable.
+
 - Restyled every page in a dashboard look: soft grey-blue background, rounded white cards, solid-blue highlight panels, tinted stat tiles, pill-shaped navigation and round icon buttons. Colors come from shared tokens, so dark mode follows automatically.
 - Layout by screen size: phones keep a header plus a floating bottom bar; tablets get an icon-only sidebar and the top bar; desktops (1100px and up) get the full sidebar; wide screens (1320px and up) put the calendar column beside the dashboard.
 - Sign-in and sign-up pages use a split layout on larger screens, with a blue brand panel beside the form.

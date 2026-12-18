@@ -24,7 +24,7 @@ export async function readSessionToken() {
 
 /**
  * The signed-in patient for this request. Redirects when there is none.
- * A cookie whose session no longer exists (e.g. the mock server restarted) goes
+ * A cookie whose session is no longer valid (expired or bad signature) goes
  * through /auth/expired, which clears the cookie: a page render can't delete it.
  */
 export const getCurrentUser = cache(async (): Promise<PatientUser> => {

@@ -2,8 +2,8 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { signIn, signOut, signUp } from "@/lib/api/mock";
-import { readSessionToken, SESSION_COOKIE, setSessionCookie } from "@/lib/session";
+import { signIn, signUp } from "@/lib/api/mock";
+import { SESSION_COOKIE, setSessionCookie } from "@/lib/session";
 import { isValidThaiId, thaiIdDigits } from "@/lib/thai-id";
 
 export type FormState = {
@@ -62,8 +62,6 @@ export async function signUpAction(_state: FormState, formData: FormData): Promi
 }
 
 export async function signOutAction() {
-  const token = await readSessionToken();
-  if (token) await signOut(token);
   (await cookies()).delete(SESSION_COOKIE);
   redirect("/login");
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { DEMO_ACCOUNT, seedPatients, seedReports } from "@/lib/mock/seed";
 import type { EcgReport, PatientRecord, PatientUser } from "@/lib/api/types";
 
@@ -16,7 +16,9 @@ import type { EcgReport, PatientRecord, PatientUser } from "@/lib/api/types";
  *                        (closest today: GET /api/v1/reports/history/{patient_id}, clinician-only)
  *
  * State lives on globalThis so it survives dev hot reloads. It is lost when the
- * server restarts, which signs everyone out and removes accounts made by signup.
+ * server restarts, which removes accounts made by signup. Serverless hosts
+ * (Vercel) run several instances, each with its own copy, so sessions are not
+ * stored here: they are HMAC-signed tokens any instance can verify, like a JWT.
  */
 
 type Account = { id: string; email: string; passwordHash: string; patientId: string };
@@ -24,8 +26,8 @@ type Store = {
   patients: PatientRecord[];
   reports: EcgReport[];
   accounts: Account[];
-  sessions: Map<string, { accountId: string; expiresAt: number }>;
 };
+type SessionClaims = { accountId: string; patientId: string; email: string; expiresAt: number };
 
 const SESSION_TTL_MS = 1000 * 60 * 60 * 8;
 
@@ -53,20 +55,39 @@ function store(): Store {
       passwordHash: hashPassword(DEMO_ACCOUNT.password),
       patientId: DEMO_ACCOUNT.patientId,
     }],
-    sessions: new Map(),
   };
   return globalStore.__patientPortalMock;
 }
 
-function toUser(account: Account): PatientUser {
-  const patient = store().patients.find((item) => item.id === account.patientId);
-  return { accountId: account.id, email: account.email, patientId: account.patientId, name: patient?.name ?? account.email };
+function sessionSecret() {
+  const secret = process.env.SESSION_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV !== "production") return "dev-only-session-secret";
+  throw new Error("SESSION_SECRET is not set");
 }
 
-function createSession(accountId: string) {
-  const token = randomBytes(32).toString("hex");
-  store().sessions.set(token, { accountId, expiresAt: Date.now() + SESSION_TTL_MS });
-  return token;
+function sign(payload: string) {
+  return createHmac("sha256", sessionSecret()).update(payload).digest("base64url");
+}
+
+function createSession(account: Account) {
+  const claims: SessionClaims = { accountId: account.id, patientId: account.patientId, email: account.email, expiresAt: Date.now() + SESSION_TTL_MS };
+  const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+  return `${payload}.${sign(payload)}`;
+}
+
+function readSession(token: string): SessionClaims | null {
+  const [payload, signature] = token.split(".");
+  if (!payload || !signature) return null;
+  const expected = Buffer.from(sign(payload));
+  const actual = Buffer.from(signature);
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString()) as SessionClaims;
+    return claims.expiresAt > Date.now() ? claims : null;
+  } catch {
+    return null;
+  }
 }
 
 export type AuthResult = { ok: true; token: string } | { ok: false; error: string; field?: string };
@@ -76,7 +97,7 @@ export async function signIn(email: string, password: string): Promise<AuthResul
   if (!account || !verifyPassword(password, account.passwordHash)) {
     return { ok: false, error: "That email and password don’t match an account." };
   }
-  return { ok: true, token: createSession(account.id) };
+  return { ok: true, token: createSession(account) };
 }
 
 export async function signUp(input: { idCard: string; dob: string; email: string; password: string }): Promise<AuthResult> {
@@ -97,23 +118,14 @@ export async function signUp(input: { idCard: string; dob: string; email: string
 
   const account: Account = { id: randomUUID(), email, passwordHash: hashPassword(input.password), patientId: patient.id };
   accounts.push(account);
-  return { ok: true, token: createSession(account.id) };
-}
-
-export async function signOut(token: string) {
-  store().sessions.delete(token);
+  return { ok: true, token: createSession(account) };
 }
 
 export async function getSessionUser(token: string): Promise<PatientUser | null> {
-  const { sessions, accounts } = store();
-  const session = sessions.get(token);
-  if (!session) return null;
-  if (session.expiresAt < Date.now()) {
-    sessions.delete(token);
-    return null;
-  }
-  const account = accounts.find((item) => item.id === session.accountId);
-  return account ? toUser(account) : null;
+  const claims = readSession(token);
+  if (!claims) return null;
+  const patient = store().patients.find((item) => item.id === claims.patientId);
+  return { accountId: claims.accountId, email: claims.email, patientId: claims.patientId, name: patient?.name ?? claims.email };
 }
 
 export async function getPatientRecord(patientId: string): Promise<PatientRecord | null> {
