@@ -4,7 +4,7 @@ import MotionProvider from "@/components/MotionProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Patient Portal",
+  title: { default: "Patient Portal", template: "%s · Patient Portal" },
   description: "Your health, appointments, and results in one place.",
 };
 

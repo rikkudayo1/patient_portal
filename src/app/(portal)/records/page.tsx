@@ -1,19 +1,20 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { FolderClock } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CardSkeleton from "@/components/CardSkeleton";
 import PageBanner from "@/components/PageBanner";
 import RecordsBrowser, { type RecordEntry } from "@/components/RecordsBrowser";
-import { appointments, type Appointment } from "@/lib/portal-data";
+import { clinicToday, splitAppointments, type MedicalResult } from "@/lib/portal-data";
 import { getMyResults } from "@/lib/patient-data";
 
-const pastAppointments = appointments.filter((appointment) => appointment.status === "Past");
+export const metadata: Metadata = { title: "Medical records" };
 
 export default function MedicalRecordsPage() {
   return (
     <div className="page-stack">
-      <PageHeader backHref="/" title="Medical Records" />
-      <PageBanner eyebrow="Your health history" Icon={FolderClock} text="Past visits and test reports in one timeline, grouped by month." title="Medical records" tone="amber" />
+      <PageHeader backHref="/" titleAs="p" title="Medical records" />
+      <PageBanner Icon={FolderClock} text="Past visits and test reports in one timeline, grouped by month." title="Medical records" />
       <Suspense fallback={<CardSkeleton count={3} />}><RecordTimeline /></Suspense>
     </div>
   );
@@ -21,21 +22,22 @@ export default function MedicalRecordsPage() {
 
 async function RecordTimeline() {
   const results = await getMyResults();
-  const visitIds = new Set(pastAppointments.map((appointment) => appointment.id));
+  const todayISO = clinicToday();
+  const { past: pastAppointments } = splitAppointments(todayISO);
+  // A report sits under its visit when both fall in the same month. Otherwise it stands alone, so every report is in its own month.
+  const visitOf = (result: MedicalResult) => pastAppointments.find((visit) => visit.id === result.appointmentId && visit.dateISO.slice(0, 7) === result.date.slice(0, 7));
 
-  // Reports linked to a past visit sit under that visit; the rest stand alone.
   const entries: RecordEntry[] = [
     ...pastAppointments.map((appointment) => ({
       kind: "visit" as const,
       date: appointment.dateISO,
       appointment,
-      results: results.filter((result) => result.appointmentId === appointment.id),
+      results: results.filter((result) => visitOf(result) === appointment),
     })),
     ...results
-      .filter((result) => !result.appointmentId || !visitIds.has(result.appointmentId))
+      .filter((result) => !visitOf(result))
       .map((result) => ({ kind: "result" as const, date: result.date, result })),
   ].sort((left, right) => right.date.localeCompare(left.date));
 
-  const lastVisit = pastAppointments.reduce<Appointment | undefined>((latest, a) => (!latest || a.dateISO > latest.dateISO ? a : latest), undefined);
-  return <RecordsBrowser entries={entries} lastVisit={lastVisit} results={results} todayISO={new Date().toISOString().slice(0, 10)} visitCount={pastAppointments.length} />;
+  return <RecordsBrowser entries={entries} results={results} todayISO={todayISO} visitCount={pastAppointments.length} />;
 }

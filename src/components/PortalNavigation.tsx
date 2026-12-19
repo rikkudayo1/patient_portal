@@ -3,11 +3,10 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Bell, CalendarDays, Clock3, FileText, FolderHeart, HeartPulse, House, UserRound } from "lucide-react";
+import { Bell, CalendarDays, FileText, FolderHeart, HeartPulse, House, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
 import { PortalSearchBar } from "@/components/PortalSearch";
-import { appointments, sortAppointmentsByDate } from "@/lib/portal-data";
 
 type NavItem = { href: string; label: string; icon: typeof House };
 
@@ -22,10 +21,9 @@ const mobileItems: NavItem[] = [
   { href: "/", label: "Home", icon: House },
   { href: "/appointments", label: "Visits", icon: CalendarDays },
   { href: "/results", label: "Results", icon: FileText },
+  { href: "/records", label: "Records", icon: FolderHeart },
   { href: "/profile", label: "Profile", icon: UserRound },
 ];
-
-const nextAppointment = sortAppointmentsByDate(appointments.filter((appointment) => appointment.status === "Upcoming"))[0];
 
 // usePathname() is request data on dynamic routes (e.g. /results/[id]), so the
 // active state streams in behind Suspense; the fallback shows the same links unhighlighted.
@@ -63,7 +61,7 @@ function NavigationLinkList({ items, label, compact, pathname }: { items: NavIte
   );
 }
 
-export function DesktopSidebar() {
+export function DesktopSidebar({ nextVisit }: { nextVisit: ReactNode }) {
   return (
     <aside className="portal-sidebar">
       <Link aria-label="BioCare home" className="brand sidebar-brand" href="/">
@@ -74,15 +72,7 @@ export function DesktopSidebar() {
       <NavigationLinks items={generalItems} label="Main navigation" />
       <p className="sidebar-section-label">Account</p>
       <NavigationLinks items={accountItems} label="Account navigation" />
-      {nextAppointment && (
-        <Link className="sidebar-next-visit" href={`/appointments/${nextAppointment.id}`}>
-          <span className="sidebar-next-visit-label">Next visit</span>
-          <strong>{nextAppointment.date.replace(/,\s*\d{4}$/, "")}</strong>
-          <span className="sidebar-next-visit-time"><Clock3 aria-hidden="true" size={14} />{nextAppointment.time}</span>
-          <span className="sidebar-next-visit-clinic">{nextAppointment.clinic}</span>
-          <span className="sidebar-next-visit-action">View visit <ArrowRight aria-hidden="true" size={15} /></span>
-        </Link>
-      )}
+      {nextVisit}
     </aside>
   );
 }

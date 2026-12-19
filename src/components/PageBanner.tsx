@@ -1,11 +1,11 @@
 import type { LucideIcon } from "lucide-react";
 import MotionReveal from "@/components/MotionReveal";
 
-/** Page title banner, tinted per section: blue (appointments), green (results), amber (records). */
-export default function PageBanner({ Icon, eyebrow, title, text, tone }: { Icon: LucideIcon; eyebrow: string; title: string; text: string; tone: "blue" | "mint" | "amber" }) {
+/** Page title banner. */
+export default function PageBanner({ Icon, title, text }: { Icon: LucideIcon; title: string; text: string }) {
   return (
     <MotionReveal>
-      <section className={`page-banner page-banner-${tone}`}>
+      <section className="page-banner">
         <svg aria-hidden="true" className="page-banner-art" preserveAspectRatio="xMaxYMid slice" viewBox="0 0 800 200">
           <circle cx="730" cy="-20" r="170" />
           <g fill="none" strokeLinecap="round" strokeWidth="1.3">
@@ -18,7 +18,6 @@ export default function PageBanner({ Icon, eyebrow, title, text, tone }: { Icon:
         </svg>
         <span aria-hidden="true" className="page-banner-icon"><Icon size={24} /></span>
         <div className="page-banner-copy">
-          <p className="page-banner-eyebrow">{eyebrow}</p>
           <h1>{title}</h1>
           <p className="page-banner-text">{text}</p>
         </div>

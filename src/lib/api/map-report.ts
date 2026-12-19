@@ -38,6 +38,7 @@ export function mapEcgReport(report: EcgReport): MedicalResult {
         recommendedAction: ecg.screening_summary?.recommended_action,
         rhythm: showMeasurements ? ecg.rhythm?.label ?? undefined : undefined,
         referralDestination: ecg.referral_destination ?? undefined,
+        referralAppointmentId: report.referral_appointment_id,
         measurements: showMeasurements
           ? MEASUREMENTS.map(({ key, ...row }) => {
               const measurement = ecg.measurements[key];

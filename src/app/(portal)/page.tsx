@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
+import { connection } from "next/server";
 import Link from "next/link";
 import { Activity, ArrowRight, CalendarCheck2, CalendarPlus, ChevronRight, Circle, CircleCheck, FlaskConical, HeartPulse, Stethoscope, Timer, Waves } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
@@ -8,12 +10,12 @@ import ResultStatusPill from "@/components/ResultStatusPill";
 import CardSkeleton from "@/components/CardSkeleton";
 import HeartTrendChart, { type TrendPoint } from "@/components/HeartTrendChart";
 import HomeCalendar from "@/components/HomeCalendar";
-import { appointments, formatResultDate, sortAppointmentsByDate, type MeasurementRow, type MedicalResult } from "@/lib/portal-data";
+import { clinicToday, formatResultDate, splitAppointments, type MeasurementRow, type MedicalResult } from "@/lib/portal-data";
 import { getMyResults } from "@/lib/patient-data";
 import { getCurrentUser } from "@/lib/session";
 import { resultStatusDisplay } from "@/lib/result-status";
 
-const upcomingAppointments = sortAppointmentsByDate(appointments.filter((appointment) => appointment.status === "Upcoming"));
+export const metadata: Metadata = { title: "Dashboard" };
 
 export default function Home() {
   return (
@@ -58,30 +60,7 @@ export default function Home() {
         </div>
 
         <aside aria-label="Calendar and upcoming visits" className="dashboard-rail">
-          <MotionReveal><HomeCalendar appointments={upcomingAppointments} /></MotionReveal>
-
-          <MotionReveal delay={0.05}>
-            <section aria-labelledby="rail-visits-heading" className="rail-section">
-              <div className="section-heading"><h2 id="rail-visits-heading">Upcoming visits</h2><Link className="text-link" href="/appointments">See all</Link></div>
-              {upcomingAppointments.length > 0 ? (
-                <div className="rail-visit-list">
-                  {upcomingAppointments.slice(0, 2).map((appointment) => (
-                    <Link className="rail-visit" href={`/appointments/${appointment.id}`} key={appointment.id}>
-                      <span aria-hidden="true" className="rail-visit-icon"><Stethoscope size={19} /></span>
-                      <span className="rail-visit-copy">
-                        <strong>{appointment.kind}</strong>
-                        <span>{shortDate(appointment.date)} · {appointment.time} – {appointment.endTime}</span>
-                        <small>{appointment.clinician}</small>
-                      </span>
-                      <ChevronRight aria-hidden="true" className="rail-visit-chevron" size={18} />
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <p className="rail-empty">You don’t have an upcoming visit.</p>
-              )}
-            </section>
-          </MotionReveal>
+          <Suspense fallback={<CardSkeleton count={2} height={200} />}><UpcomingVisits /></Suspense>
 
           <MotionReveal delay={0.1}>
             <Suspense fallback={<CardSkeleton height={160} />}><LatestResult /></Suspense>
@@ -92,6 +71,39 @@ export default function Home() {
   );
 }
 
+async function UpcomingVisits() {
+  await connection();
+  const { upcoming } = splitAppointments(clinicToday());
+  return (
+    <>
+      <MotionReveal><HomeCalendar appointments={upcoming} /></MotionReveal>
+
+      <MotionReveal delay={0.05}>
+        <section aria-labelledby="rail-visits-heading" className="rail-section">
+          <div className="section-heading"><h2 id="rail-visits-heading">Upcoming visits</h2><Link className="text-link" href="/appointments">See all</Link></div>
+          {upcoming.length > 0 ? (
+            <div className="rail-visit-list">
+              {upcoming.slice(0, 2).map((appointment) => (
+                <Link className="rail-visit" href={`/appointments/${appointment.id}`} key={appointment.id}>
+                  <span aria-hidden="true" className="rail-visit-icon"><Stethoscope size={19} /></span>
+                  <span className="rail-visit-copy">
+                    <strong>{appointment.kind}</strong>
+                    <span>{shortDate(appointment.date)} · {appointment.time} – {appointment.endTime}</span>
+                    <small>{appointment.clinician}</small>
+                  </span>
+                  <ChevronRight aria-hidden="true" className="rail-visit-chevron" size={18} />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="rail-empty">You don’t have an upcoming visit.</p>
+          )}
+        </section>
+      </MotionReveal>
+    </>
+  );
+}
+
 /** "Friday, December 18, 2026" → "December 18" */
 function shortDate(longDate: string) {
   return longDate.replace(/^\w+,\s*/, "").replace(/,\s*\d{4}$/, "");
@@ -99,14 +111,13 @@ function shortDate(longDate: string) {
 
 async function HelloDetails() {
   const [user, results] = await Promise.all([getCurrentUser(), getMyResults()]);
-  const today = new Date();
-  const todayISO = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  const nextVisit = upcomingAppointments.find((appointment) => appointment.dateISO >= todayISO);
+  const todayISO = clinicToday();
+  const [nextVisit] = splitAppointments(todayISO).upcoming;
   const latest = results[0];
 
   return (
     <>
-      <p className="dashboard-hello-date">{today.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
+      <p className="dashboard-hello-date">{new Date(`${todayISO}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}</p>
       <h1 id="hello-heading">Hello, {user.name.split(" ")[0]}</h1>
       <p className="dashboard-hello-text">Here’s how your heart checks are looking.</p>
       <div className="dashboard-hello-chips">
@@ -222,7 +233,7 @@ async function NextSteps() {
   const results = await getMyResults();
   const [latestReviewed] = results.filter((result) => result.ecg?.released);
   const pending = results.filter((result) => result.status === "PENDING_REVIEW");
-  const nextVisit = upcomingAppointments[0];
+  const [nextVisit] = splitAppointments(clinicToday()).upcoming;
 
   const steps: Array<{ text: string; done: boolean; href?: string }> = [];
   if (latestReviewed?.ecg?.reviewedBy) steps.push({ text: `ECG reviewed by ${latestReviewed.ecg.reviewedBy}`, done: true, href: `/results/${latestReviewed.id}` });

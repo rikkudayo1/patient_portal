@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import AuthPanel from "@/components/auth/AuthPanel";
 import LoginForm from "@/components/auth/LoginForm";
 
-export const metadata: Metadata = { title: "Sign in · Patient Portal" };
+export const metadata: Metadata = { title: "Sign in" };
 
 export default function LoginPage() {
   return (

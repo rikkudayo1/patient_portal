@@ -12,7 +12,6 @@ export type Appointment = {
   clinician: string;
   location: string;
   kind: string;
-  status: AppointmentStatus;
   notes: string;
 };
 
@@ -35,6 +34,8 @@ export type EcgDetail = {
   recommendedAction?: string;
   rhythm?: string;
   referralDestination?: string;
+  /** The visit booked for a referral. */
+  referralAppointmentId?: string;
   measurements: MeasurementRow[];
 };
 
@@ -61,7 +62,6 @@ export const appointments: Appointment[] = [
     clinician: "Dr. Somchai J.",
     location: "Building A, Floor 2",
     kind: "Cardiology check-up",
-    status: "Upcoming",
     notes: "Follow up after your ECG test.",
   },
   {
@@ -74,7 +74,6 @@ export const appointments: Appointment[] = [
     clinician: "Dr. Anong K.",
     location: "Building B, Floor 1",
     kind: "ECG follow-up",
-    status: "Upcoming",
     notes: "Bring your recent test results.",
   },
   {
@@ -87,7 +86,6 @@ export const appointments: Appointment[] = [
     clinician: "Dr. Mali P.",
     location: "Building A, Floor 1",
     kind: "Annual check-up",
-    status: "Past",
     notes: "Routine annual health review.",
   },
   {
@@ -100,7 +98,6 @@ export const appointments: Appointment[] = [
     clinician: "Lab team",
     location: "Building C, Ground floor",
     kind: "Blood test",
-    status: "Upcoming",
     notes: "Fast for 8 hours before your test. Water is fine.",
   },
   {
@@ -113,7 +110,6 @@ export const appointments: Appointment[] = [
     clinician: "Dr. Somchai J.",
     location: "Building B, Floor 1",
     kind: "ECG test",
-    status: "Past",
     notes: "Resting 12-lead ECG.",
   },
   {
@@ -126,7 +122,6 @@ export const appointments: Appointment[] = [
     clinician: "Dr. Mali P.",
     location: "Building B, Floor 1",
     kind: "Routine ECG",
-    status: "Past",
     notes: "Routine heart check.",
   },
 ];
@@ -139,6 +134,19 @@ export function sortAppointmentsByDate(items: Appointment[], direction: "ascendi
   return [...items].sort((left, right) => direction === "ascending"
     ? left.dateISO.localeCompare(right.dateISO)
     : right.dateISO.localeCompare(left.dateISO));
+}
+
+/** Today's date at the clinic, whatever timezone the server runs in. */
+export function clinicToday() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
+}
+
+/** Upcoming visits (today included) soonest first, past visits newest first. */
+export function splitAppointments(todayISO: string) {
+  return {
+    upcoming: sortAppointmentsByDate(appointments.filter((appointment) => appointment.dateISO >= todayISO)),
+    past: sortAppointmentsByDate(appointments.filter((appointment) => appointment.dateISO < todayISO), "descending"),
+  };
 }
 
 export function groupAppointmentsByMonth(items: Appointment[]) {
@@ -166,24 +174,15 @@ export function sortResultsNewestFirst(items: MedicalResult[]) {
   return [...items].sort((left, right) => right.date.localeCompare(left.date));
 }
 
-export function groupResultsByMonth(items: MedicalResult[]) {
+export function groupResultsByYear(items: MedicalResult[]) {
   const groups = new Map<string, MedicalResult[]>();
 
   for (const result of sortResultsNewestFirst(items)) {
-    const monthKey = result.date.slice(0, 7);
-    const group = groups.get(monthKey) ?? [];
-    group.push(result);
-    groups.set(monthKey, group);
+    const year = result.date.slice(0, 4);
+    groups.set(year, [...(groups.get(year) ?? []), result]);
   }
 
-  return [...groups.entries()].map(([monthKey, groupedResults]) => ({
-    month: new Date(`${monthKey}-01T00:00:00Z`).toLocaleDateString("en-US", {
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    }),
-    items: groupedResults,
-  }));
+  return [...groups.entries()].map(([year, groupedResults]) => ({ year, items: groupedResults }));
 }
 
 export function formatResultDate(date: string) {

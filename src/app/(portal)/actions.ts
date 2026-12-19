@@ -1,6 +1,6 @@
 "use server";
 
-import { appointments, formatResultDate } from "@/lib/portal-data";
+import { appointments, clinicToday, formatResultDate } from "@/lib/portal-data";
 import { getMyResults } from "@/lib/patient-data";
 import { resultStatusDisplay } from "@/lib/result-status";
 
@@ -35,8 +35,9 @@ export async function searchPortalAction(query: string): Promise<SearchHit[]> {
       href: `/results/${result.id}`,
     }));
 
+  const today = clinicToday();
   const appointmentHits: SearchHit[] = appointments
-    .filter((appointment) => matches([appointment.clinic, appointment.clinician, appointment.kind, appointment.date, appointment.location, appointment.status]))
+    .filter((appointment) => matches([appointment.clinic, appointment.clinician, appointment.kind, appointment.date, appointment.location, appointment.dateISO >= today ? "Upcoming" : "Past"]))
     .map((appointment) => ({
       type: "appointment",
       id: appointment.id,

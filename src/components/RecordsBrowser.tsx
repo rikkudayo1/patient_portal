@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { Activity, AlertTriangle, CalendarCheck2, ChevronDown, ChevronRight, Clock3, FileText, FlaskConical, Folder, FolderOpen, History, ListChecks, Stethoscope, X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Activity, AlertTriangle, ChevronDown, ChevronRight, Clock3, FileText, FlaskConical, Folder, FolderOpen, History, ListChecks, Stethoscope, X } from "lucide-react";
 import MotionReveal from "@/components/MotionReveal";
 import ResultStatusPill from "@/components/ResultStatusPill";
 import { DateBadge } from "@/components/AppointmentList";
-import { FilterMenu, ResultRow, type FilterOption } from "@/components/ResultsBrowser";
+import { FilterMenu, NextStep, ResultRow, type FilterOption } from "@/components/ResultsBrowser";
 import OpenDetailsOnHash from "@/components/OpenDetailsOnHash";
 import { formatResultDate, type Appointment, type MedicalResult } from "@/lib/portal-data";
+import { isReleased, needsFollowUp } from "@/lib/result-status";
 
 export type RecordEntry =
   | { kind: "visit"; date: string; appointment: Appointment; results: MedicalResult[] }
@@ -25,53 +27,101 @@ const filterOptions: FilterOption<RecordFilter>[] = [
 ];
 
 const label = (filter: RecordFilter) => filterOptions.find((option) => option.value === filter)!.label;
-const needsFollowUp = (result: MedicalResult) => result.status === "REFERRED" || result.status === "NEEDS_RETAKE";
 
 /** Keeps the entry if it matches the filter. A visit keeps only its matching reports. */
 function narrow(entry: RecordEntry, filter: RecordFilter): RecordEntry | null {
   if (filter === "all") return entry;
   if (filter === "visits") return entry.kind === "visit" ? entry : null;
-  const matches = (result: MedicalResult) => (filter === "followup" ? needsFollowUp(result) : result.type === filter);
+  const matches = (result: MedicalResult) => (filter === "followup" ? needsFollowUp(result.status) : result.type === filter);
   if (entry.kind === "result") return matches(entry.result) ? entry : null;
   const results = entry.results.filter(matches);
   return results.length > 0 ? { ...entry, results } : null;
 }
 
-/** Records overview and month timeline with a record-type filter. */
-export default function RecordsBrowser({ entries, results, visitCount, lastVisit, todayISO }: { entries: RecordEntry[]; results: MedicalResult[]; visitCount: number; lastVisit?: Appointment; todayISO: string }) {
-  const [filter, setFilter] = useState<RecordFilter>("all");
+/** "1 visit, 2 reports", counting the reports under each visit. */
+function describe(entries: RecordEntry[]) {
+  const visits = entries.filter((entry) => entry.kind === "visit").length;
+  const reports = entries.reduce((total, entry) => total + (entry.kind === "visit" ? entry.results.length : 1), 0);
+  const text = [visits && plural(visits, "visit"), reports && plural(reports, "report")].filter(Boolean).join(", ");
+  return { visits, reports, total: visits + reports, text: text || "no records" };
+}
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** Records summary and month timeline with a record-type filter. The filter lives in the address, so it survives a reload. */
+export default function RecordsBrowser({ entries, results, visitCount, todayISO }: { entries: RecordEntry[]; results: MedicalResult[]; visitCount: number; todayISO: string }) {
+  const param = useSearchParams().get("show");
+  const filter = filterOptions.find((option) => option.value === param)?.value ?? "all";
+  const setFilter = (next: RecordFilter) => window.history.replaceState(null, "", next === "all" ? window.location.pathname : `?show=${next}`);
+  // Folders the patient opened or closed. The rest follow the default: newest two open.
+  const [folders, setFolders] = useState<Record<string, boolean>>({});
+  const setFolder = (monthKey: string, open: boolean) => setFolders((current) => ({ ...current, [monthKey]: open }));
   const shown = entries.map((entry) => narrow(entry, filter)).filter((entry): entry is RecordEntry => entry !== null);
+  const totals = describe(shown);
+  const ecgCount = results.filter((result) => result.type === "ecg").length;
   const counts = {
     all: visitCount + results.length,
     visits: visitCount,
-    ecg: results.filter((result) => result.type === "ecg").length,
-    lab: results.filter((result) => result.type === "lab").length,
-    followup: results.filter(needsFollowUp).length,
+    ecg: ecgCount,
+    lab: results.length - ecgCount,
+    followup: results.filter((result) => needsFollowUp(result.status)).length,
   };
   const months = new Map<string, RecordEntry[]>();
   for (const entry of shown) months.set(entry.date.slice(0, 7), [...(months.get(entry.date.slice(0, 7)) ?? []), entry]);
 
-  const ecgCount = results.filter((result) => result.type === "ecg").length;
-  const now = new Date(`${todayISO}T12:00:00`);
+  const [year, month] = todayISO.split("-").map(Number);
 
   // Last 12 months, oldest first, with how many records each holds.
   const activity = Array.from({ length: 12 }, (_, index) => {
-    const date = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 11 + index, 1));
+    const date = new Date(Date.UTC(year, month - 12 + index, 1));
     const key = date.toISOString().slice(0, 7);
-    return { key, count: months.get(key)?.length ?? 0 };
+    return { key, ...describe(months.get(key) ?? []) };
   });
-  const busiest = Math.max(1, ...activity.map((month) => month.count));
+  const busiest = Math.max(1, ...activity.map(({ total }) => total));
 
   return (
     <>
-      <section aria-labelledby="records-overview-heading" className="results-overview records-overview">
-        <div className="results-overview-head">
+      {entries.length > 0 && (
+        <section aria-label="Summary" className="records-overview">
+          <div className="records-totals">
+            <p className="records-total-visits"><strong>{totals.visits}</strong> <span className="records-total-label">past {totals.visits === 1 ? "visit" : "visits"}</span></p>
+            <p className="records-total-reports"><strong>{totals.reports}</strong> <span className="records-total-label">test {totals.reports === 1 ? "report" : "reports"}</span></p>
+            <small>Since {formatMonth(entries[entries.length - 1].date.slice(0, 7))}</small>
+          </div>
+          <div className="records-activity">
+            <p id="records-activity-label">Last 12 months</p>
+            <span className="records-activity-hint">Select a month to open it below</span>
+            <ol aria-labelledby="records-activity-label" className="records-activity-bars">
+              {activity.map(({ key, visits, reports, total, text }) => {
+                const name = `${formatMonth(key)}: ${text}`;
+                const content = (
+                  <>
+                    <span className="records-activity-track">
+                      {total > 0 && <span aria-hidden="true" className="records-activity-count">{total}</span>}
+                      <span className="records-activity-bar" style={{ "--bar": `${(total / busiest) * 100}%` } as CSSProperties}>
+                        {reports > 0 && <span className="records-activity-reports" style={{ flexGrow: reports }} />}
+                        {visits > 0 && <span className="records-activity-visits" style={{ flexGrow: visits }} />}
+                      </span>
+                    </span>
+                    <small aria-hidden="true">{formatMonth(key).charAt(0)}<span>{formatMonth(key).slice(1, 3)}</span></small>
+                  </>
+                );
+                return (
+                  <li key={key}>
+                    {total > 0 ? <a aria-label={name} href={`#records-${key}`} onClick={() => setFolder(key, true)} title={name}>{content}</a> : <span aria-label={name} role="img" title={name}>{content}</span>}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </section>
+      )}
+
+      <section aria-labelledby="records-timeline-heading" className="records-timeline">
+        <div className="records-timeline-head">
           <div>
-            <h2 id="records-overview-heading">Overview</h2>
-            <p aria-live="polite" className="results-toolbar-count">
-              {entries.length > 0 ? <>Since <strong>{formatMonth(entries[entries.length - 1].date.slice(0, 7))}</strong></> : "No records yet"}
-              {filter !== "all" && <> · Showing {label(filter)}</>}
-            </p>
+            <h2 id="records-timeline-heading">Timeline</h2>
+            <p aria-live="polite">{filter === "all" ? "All records" : label(filter)}: {totals.text}</p>
           </div>
           <div className="results-toolbar-actions">
             {filter !== "all" && (
@@ -83,66 +133,21 @@ export default function RecordsBrowser({ entries, results, visitCount, lastVisit
           </div>
         </div>
 
-        <div className="records-overview-body">
-          {lastVisit ? (
-            <Link className="records-last-visit" href={`/appointments/${lastVisit.id}`}>
-              <DateBadge dateISO={lastVisit.dateISO} variant="hero" />
-              <span className="records-last-visit-copy">
-                <small>Last visit · {timeAgo(lastVisit.dateISO, now)}</small>
-                <strong>{lastVisit.kind}</strong>
-                <span>{lastVisit.clinic} · {formatResultDate(lastVisit.dateISO)}</span>
-              </span>
-              <ChevronRight aria-hidden="true" className="records-last-visit-chevron" size={18} />
-            </Link>
-          ) : (
-            <div className="records-last-visit records-last-visit-empty"><CalendarCheck2 aria-hidden="true" size={22} /><span>No past visits yet</span></div>
-          )}
-
-          <dl className="records-counts">
-            <div className="records-count records-count-visits">
-              <dt><History aria-hidden="true" size={15} /> Past visits</dt>
-              <dd>{visitCount}</dd>
-            </div>
-            <div className="records-count records-count-reports">
-              <dt><FileText aria-hidden="true" size={15} /> Test reports</dt>
-              <dd>{results.length}<small>{ecgCount} ECG · {results.length - ecgCount} blood</small></dd>
-            </div>
-          </dl>
-
-          <div className="records-activity">
-            <p className="results-types-title">Last 12 months</p>
-            <ol aria-label="Records per month" className="records-activity-bars">
-              {activity.map(({ key, count }) => {
-                const label = `${formatMonth(key)}: ${count} ${count === 1 ? "record" : "records"}`;
-                const bar = <span className="records-activity-bar" style={{ height: `${count ? 18 + (count / busiest) * 82 : 6}%` }} />;
-                return (
-                  <li key={key}>
-                    {count > 0 ? <a aria-label={label} href={`#records-${key}`} title={label}>{bar}</a> : <span aria-label={label} role="img" title={label}>{bar}</span>}
-                    <small aria-hidden="true">{formatMonth(key).charAt(0)}</small>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        </div>
-      </section>
-
-      {shown.length === 0 ? (
-        <div className="empty-results"><FileText aria-hidden="true" size={22} /><p>{filter === "all" ? "Your visits and test reports will appear here." : `No ${label(filter).toLowerCase()} records yet.`}</p></div>
-      ) : (
-        <section aria-label="Health timeline" className="records-timeline">
-          <OpenDetailsOnHash />
-          {[...months].map(([monthKey, items], index) => {
-            const visits = items.filter((entry) => entry.kind === "visit").length;
-            const reports = items.reduce((total, entry) => total + (entry.kind === "visit" ? entry.results.length : 1), 0);
-            return (
-              <MotionReveal key={`${filter}-${monthKey}`}>
-                <details className="record-month" id={`records-${monthKey}`} open={index < 2}>
+        {shown.length === 0 ? (
+          <div className="empty-results"><FileText aria-hidden="true" size={22} /><p>{filter === "all" ? "Your visits and test reports will appear here." : `No ${label(filter).toLowerCase()} records yet.`}</p></div>
+        ) : (
+          <>
+            <OpenDetailsOnHash />
+            {[...months].map(([monthKey, items], index) => {
+              const open = folders[monthKey] ?? index < 2;
+              return (
+              <MotionReveal key={monthKey}>
+                <details className="record-month" id={`records-${monthKey}`} onToggle={(event) => { if (event.currentTarget.open !== open) setFolder(monthKey, event.currentTarget.open); }} open={open}>
                   <summary>
                     <span aria-hidden="true" className="record-month-icon"><Folder className="record-month-closed" size={18} /><FolderOpen className="record-month-open" size={18} /></span>
                     <span className="record-month-title">
-                      <strong>{formatMonth(monthKey)}</strong>
-                      <small>{[visits && `${visits} ${visits === 1 ? "visit" : "visits"}`, reports && `${reports} ${reports === 1 ? "report" : "reports"}`].filter(Boolean).join(" · ")}</small>
+                      <h3>{formatMonth(monthKey)}</h3>
+                      <small>{describe(items).text}</small>
                     </span>
                     <ChevronDown aria-hidden="true" className="record-month-chevron" size={18} />
                   </summary>
@@ -153,10 +158,11 @@ export default function RecordsBrowser({ entries, results, visitCount, lastVisit
                   </div>
                 </details>
               </MotionReveal>
-            );
-          })}
-        </section>
-      )}
+              );
+            })}
+          </>
+        )}
+      </section>
     </>
   );
 }
@@ -165,9 +171,10 @@ function VisitEntry({ appointment, results }: { appointment: Appointment; result
   return (
     <div className="record-visit">
       <Link className="appt-row" href={`/appointments/${appointment.id}`}>
-        <DateBadge dateISO={appointment.dateISO} variant="past" />
+        <DateBadge dateISO={appointment.dateISO} variant="upcoming" />
         <span className="appt-row-copy">
           <strong>{appointment.kind}</strong>
+          <span className="sr-only">{appointment.date}</span>
           <span><Clock3 aria-hidden="true" size={13} />{appointment.time} · {appointment.clinic}</span>
           <small><Stethoscope aria-hidden="true" size={12} /> {appointment.clinician} · {appointment.location}</small>
         </span>
@@ -178,13 +185,16 @@ function VisitEntry({ appointment, results }: { appointment: Appointment; result
         <ul aria-label={`Reports from ${appointment.kind}`} className="record-visit-results">
           {results.map((result) => {
             const Icon = result.type === "ecg" ? Activity : FlaskConical;
+            const content = (
+              <>
+                <Icon aria-hidden="true" className="record-result-icon" size={17} />
+                <span className="record-result-copy"><strong>{result.title}, {formatResultDate(result.date)}</strong><span>{result.summary}</span><NextStep result={result} /></span>
+                <ResultStatusPill status={result.status} />
+              </>
+            );
             return (
               <li key={result.id}>
-                <Link href={`/results/${result.id}`}>
-                  <Icon aria-hidden="true" className={`record-result-icon-${result.type}`} size={15} />
-                  <span>{result.title}</span>
-                  <ResultStatusPill status={result.status} />
-                </Link>
+                {isReleased(result.status) ? <Link className="record-result" href={`/results/${result.id}`}>{content}</Link> : <div className="record-result">{content}</div>}
               </li>
             );
           })}
@@ -196,13 +206,4 @@ function VisitEntry({ appointment, results }: { appointment: Appointment; result
 
 function formatMonth(monthKey: string) {
   return new Date(`${monthKey}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
-}
-
-function timeAgo(dateISO: string, now: Date) {
-  const days = Math.round((now.getTime() - new Date(`${dateISO}T12:00:00`).getTime()) / 86_400_000);
-  if (days <= 0) return "today";
-  if (days === 1) return "yesterday";
-  if (days < 14) return `${days} days ago`;
-  if (days < 60) return `${Math.round(days / 7)} weeks ago`;
-  return `${Math.round(days / 30)} months ago`;
 }

@@ -1,35 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarCheck2, CalendarClock, CalendarDays, ChevronRight, Clock3, History, MapPin, NotebookPen, Stethoscope } from "lucide-react";
 import MotionReveal from "@/components/MotionReveal";
 import { MotionGroup, MotionItem } from "@/components/MotionGroup";
-import MiniCalendar, { countVisitsByDate, formatCalendarDate as formatDate, toDateISO } from "@/components/MiniCalendar";
-import { appointments, groupAppointmentsByMonth, sortAppointmentsByDate, type Appointment, type AppointmentStatus } from "@/lib/portal-data";
+import MiniCalendar, { countVisitsByDate, formatCalendarDate as formatDate } from "@/components/MiniCalendar";
+import { groupAppointmentsByMonth, splitAppointments, type Appointment, type AppointmentStatus } from "@/lib/portal-data";
 
 const tabs: Array<{ value: AppointmentStatus; Icon: typeof CalendarClock }> = [
   { value: "Upcoming", Icon: CalendarClock },
   { value: "Past", Icon: History },
 ];
 
-export default function AppointmentList() {
+export default function AppointmentList({ todayISO }: { todayISO: string }) {
   const [tab, setTab] = useState<AppointmentStatus>("Upcoming");
-  const [todayISO, setTodayISO] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(todayISO);
 
-  // "Today" comes from the browser after mount, so server and client markup match.
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      const today = toDateISO(new Date());
-      setTodayISO(today);
-      setSelectedDate(today);
-    }, 0);
-    return () => window.clearTimeout(timeoutId);
-  }, []);
-
-  const upcoming = useMemo(() => sortAppointmentsByDate(appointments.filter((a) => a.status === "Upcoming")), []);
-  const past = useMemo(() => sortAppointmentsByDate(appointments.filter((a) => a.status === "Past"), "descending"), []);
+  const { upcoming, past } = useMemo(() => splitAppointments(todayISO), [todayISO]);
   const visitCounts = useMemo(() => countVisitsByDate(upcoming), [upcoming]);
   const [next, ...later] = upcoming;
   const counts = { Upcoming: upcoming.length, Past: past.length };
@@ -89,8 +77,8 @@ export default function AppointmentList() {
   );
 }
 
-function NextVisitHero({ appointment, todayISO }: { appointment: Appointment; todayISO: string | null }) {
-  const countdown = todayISO ? describeCountdown(todayISO, appointment.dateISO) : null;
+function NextVisitHero({ appointment, todayISO }: { appointment: Appointment; todayISO: string }) {
+  const countdown = describeCountdown(todayISO, appointment.dateISO);
   return (
     <article aria-labelledby="next-visit-title" className="appt-hero">
       <DateBadge dateISO={appointment.dateISO} variant="hero" />
@@ -113,24 +101,25 @@ function NextVisitHero({ appointment, todayISO }: { appointment: Appointment; to
   );
 }
 
-function AgendaRows({ items, todayISO }: { items: Appointment[]; todayISO: string | null }) {
+function AgendaRows({ items, todayISO }: { items: Appointment[]; todayISO: string }) {
   return (
     <MotionGroup className="appt-rows" stagger={0.04}>
       {items.map((appointment) => {
-        const countdown = appointment.status === "Upcoming" && todayISO ? describeCountdown(todayISO, appointment.dateISO) : null;
+        const countdown = describeCountdown(todayISO, appointment.dateISO);
         return (
           <MotionItem className="motion-list-item" key={appointment.id}>
             <Link className="appt-row" href={`/appointments/${appointment.id}`}>
-              <DateBadge dateISO={appointment.dateISO} variant={appointment.status === "Upcoming" ? "upcoming" : "past"} />
+              <DateBadge dateISO={appointment.dateISO} variant={countdown ? "upcoming" : "past"} />
               <span className="appt-row-copy">
                 <strong>{appointment.kind}</strong>
+                <span className="sr-only">{appointment.date}</span>
                 <span><Clock3 aria-hidden="true" size={13} />{appointment.time} – {appointment.endTime} · {appointment.clinic}</span>
                 <small>{appointment.clinician} · {appointment.location}</small>
               </span>
               <span className="appt-row-status">
                 {countdown
                   ? <span className="status-pill status-blue">{countdown}</span>
-                  : <span className={appointment.status === "Upcoming" ? "status-pill status-blue" : "status-pill status-neutral"}>{appointment.status === "Past" ? "Completed" : "Upcoming"}</span>}
+                  : <span className="status-pill status-neutral">Past</span>}
               </span>
               <ChevronRight aria-hidden="true" className="appt-row-chevron" size={18} />
             </Link>
@@ -159,7 +148,7 @@ function SelectedDay({ appointments: items, date }: { appointments: Appointment[
   );
 }
 
-export function DateBadge({ dateISO, variant }: { dateISO: string; variant: "hero" | "upcoming" | "past" }) {
+export function DateBadge({ dateISO, variant }: { dateISO: string; variant: "hero" | "upcoming" | "past" | "report" }) {
   const [year, month, day] = dateISO.split("-").map(Number);
   const date = new Date(year, month - 1, day, 12);
   return (

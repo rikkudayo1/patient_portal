@@ -23,24 +23,31 @@ This file records the project changes consolidated from the portal’s implement
 - Sidebar card showing the next visit, and a Records link in the sidebar.
 - Appointments page redesign: Upcoming/Past tabs with counts, a large Next visit card with a date badge, countdown (Tomorrow, In 3 weeks), clinician, clinic, location and notes, upcoming and past visits as date-badge rows grouped by month, and a side calendar with the selected day's visits.
 - More sample appointments (a January blood test and two past ECG visits), with the November and August ECG reports linked to their visits.
-- Records page redesign: an Overview card (last visit with how long ago, visit and report counts, and a 12-month activity chart whose bars jump to that month), then one timeline of month folders that fold and unfold. The two newest months start open. Each past visit shows its linked reports as chips; reports without a visit appear as their own dated rows.
-- Results page Filter button to show all tests, ECG only, or blood tests only, with a count per type and a removable filter chip.
-- Records page Filter button (all records, visits, ECG, blood test, needs follow-up). Visits stay when they have a matching report, showing only those reports; empty months hide and the activity bars follow the filter.
+- Records page: a short summary with visit and report totals and a 12-month chart whose bars jump to that month (the bars are split into visits and reports, with counts), then a timeline of month folders. The two newest months start open. Each report sits under its visit, with its date, summary, status and any next step, or in its own month when the visit was in another month.
+- Results page test-type filter (all, ECG, blood test) with counts. The choice is kept in the page address, so it survives a reload.
+- Records page Filter button (all records, visits, ECG, blood test, needs follow-up) at the top of the timeline. The choice is kept in the page address, so it survives a reload. The totals and chart follow the filter, and folders stay as the patient left them.
 - Login and signup are one split card on a soft blue background, like a welcome screen: a blue half with the BioCare logo, a big greeting ("Welcome back!" / "Hello there!"), contour lines, plus marks, a dot grid and a moving heartbeat line; and a form half with pill-shaped fields that have icons. On phones the blue half sits above the form.
 - Home greeting is now a blue welcome banner: today’s date, "Hello, {name}", chips for the next visit (with a countdown) and the latest result’s status, a white Book appointment button, and faint contour lines behind it.
-- Appointments, Results and Records open with a colour-coded title banner (blue, green, amber): a solid icon tile, a coloured label, the page title, a short description, and faint contour lines and dots in the same colour.
+- Appointments, Results and Records open with a blue title banner: a solid icon tile, the page title, a short description, and faint contour lines and dots in the same colour.
 - Home heart trend chart: pill tabs, the latest value with an in-range tag and the change since the previous ECG, a labelled usual-range band, the newest point labelled, a fuller tooltip, and a Table view listing every reading.
 - Two older reviewed ECGs in the demo data, so the trend chart has history.
 
 ### Changed
 
+- Records is in the phone menu and linked from Profile.
+- Upcoming and past visits are worked out from today’s date at the clinic, so a visit stops showing as “Next visit” once its day has passed. Applies to the sidebar, Home, Appointments, Records and search.
+- Keyboard focus shows a solid outline on every page, including on the blue buttons.
+- Each page has its own browser tab title.
+- Blood tests are labelled Completed and no longer counted as doctor-reviewed. Rejected ECG reports count as needing follow-up.
+- Secondary text, status pills and the sidebar visit card have stronger contrast (WCAG AA), status text is at least 12px, and header icon buttons are 44px. This applies on every page.
+- Pages that fail to load show a message with a Try again button, and the navigation keeps working.
 - Sessions are HMAC-signed cookie tokens instead of server memory, so sign-in survives serverless hosts (Vercel) that run several instances. Production needs a `SESSION_SECRET` environment variable.
 
 - Restyled every page in a dashboard look: soft grey-blue background, rounded white cards, solid-blue highlight panels, tinted stat tiles, pill-shaped navigation and round icon buttons. Colors come from shared tokens, so dark mode follows automatically.
 - Layout by screen size: phones keep a header plus a floating bottom bar; tablets get an icon-only sidebar and the top bar; desktops (1100px and up) get the full sidebar; wide screens (1320px and up) put the calendar column beside the dashboard.
 - Sign-in and sign-up pages use a split layout on larger screens, with a blue brand panel beside the form.
 - The appointment calendar is now a shared component used by both Appointments and Home.
-- Results page layout: an Overview card with a status ring (reviewed, needs follow-up, awaiting review) and progress bars, test-type buttons (ECG, blood test) that double as quick filters, and the last report date; then a wide latest-result card with key ECG measurements beside it, and earlier reports as compact rows grouped by month.
+- Results page order: reports that need follow-up with the doctor’s note, next step and booked visit, reports still awaiting review, a short status summary with plain-language help, the latest reviewed result, then every report grouped by year.
 - Results, records, appointment results, and the home greeting now come from the signed-in patient's own data and stream in behind loading placeholders.
 - Result status pills show the review state (Reviewed, Referred, Repeat test, Awaiting review) instead of a fixed "Completed".
 - Refined responsive layouts and alignment for appointment, result, and overview cards across mobile, tablet, and desktop sizes.

@@ -57,6 +57,8 @@ export type EcgReport = {
   physics_params: { ecg_result: EcgResult };
   /** Portal-only for now: the backend has no appointments yet. */
   appointment_id?: string;
+  /** Portal-only for now: the visit booked because of this report's referral. */
+  referral_appointment_id?: string;
 };
 
 /** GET /api/v1/attachments/reports/{report_id}/attachments */

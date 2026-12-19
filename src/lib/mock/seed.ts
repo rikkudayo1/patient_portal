@@ -71,7 +71,6 @@ export const seedReports: EcgReport[] = [
     created_at: "2026-12-04T10:05:00+07:00",
     status: "APPROVED",
     notes: "Normal ECG. No changes to your care plan are needed.",
-    appointment_id: "annual-visit",
     physics_params: {
       ecg_result: {
         measurements: {
@@ -103,6 +102,7 @@ export const seedReports: EcgReport[] = [
     status: "REFERRED",
     notes: "QTc is slightly long. I've referred you to the cardiology clinic to take a closer look.",
     appointment_id: "ecg-test-nov",
+    referral_appointment_id: "cardiology-checkup",
     physics_params: {
       ecg_result: {
         measurements: {
@@ -200,8 +200,8 @@ export const seedLabResults = [
     appointmentId: "annual-visit",
     title: "Blood Test",
     date: "2026-11-26",
-    summary: "Your results are ready to review.",
-    detail: "The blood panel is complete and ready for discussion with your clinician.",
+    summary: "Your blood test is complete. Your clinician will discuss it with you.",
+    detail: "The individual values aren’t shown in the portal.",
   },
 ];
 

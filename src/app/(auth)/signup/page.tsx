@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import AuthPanel from "@/components/auth/AuthPanel";
 import SignupForm from "@/components/auth/SignupForm";
 
-export const metadata: Metadata = { title: "Create account · Patient Portal" };
+export const metadata: Metadata = { title: "Create account" };
 
 export default function SignupPage() {
   return (

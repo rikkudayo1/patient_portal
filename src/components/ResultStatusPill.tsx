@@ -1,7 +1,7 @@
-import { AlertTriangle, Check, Clock3 } from "lucide-react";
+import { AlertTriangle, Check, Clock3, FileCheck2 } from "lucide-react";
 import { resultStatusDisplay, type ResultStatus } from "@/lib/result-status";
 
-const icons = { green: Check, amber: AlertTriangle, neutral: Clock3 };
+const icons = { green: Check, amber: AlertTriangle, blue: FileCheck2, neutral: Clock3 };
 
 export default function ResultStatusPill({ status }: { status: ResultStatus }) {
   const { label, tone } = resultStatusDisplay[status];

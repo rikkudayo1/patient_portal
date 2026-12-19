@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Activity, ArrowLeft, CalendarDays, Clock3, Download, FlaskConical, HeartPulse, Hospital, MapPin, MessageSquareText, Stethoscope, UserRound } from "lucide-react";
@@ -9,6 +10,8 @@ import EcgMeasurements from "@/components/EcgMeasurements";
 import CardSkeleton from "@/components/CardSkeleton";
 import { getMyResult } from "@/lib/patient-data";
 import { formatResultDate, getAppointment, type EcgDetail, type MedicalResult } from "@/lib/portal-data";
+
+export const metadata: Metadata = { title: "Test report" };
 
 export default function ResultDetailPage({ params }: PageProps<"/results/[id]">) {
   return (
@@ -73,6 +76,7 @@ function EcgSections({ ecg, result }: { ecg: EcgDetail; result: MedicalResult })
     );
   }
 
+  const referralVisit = ecg.referralAppointmentId ? getAppointment(ecg.referralAppointmentId) : undefined;
   const nextStepTone = result.status === "APPROVED" ? "calm" : "attention";
 
   return (
@@ -88,6 +92,7 @@ function EcgSections({ ecg, result }: { ecg: EcgDetail; result: MedicalResult })
           <p className="eyebrow">NEXT STEP</p>
           <h2 id="next-step-heading">{ecg.recommendedAction ?? "Follow your care team’s advice."}</h2>
           {ecg.referralDestination && <p className="next-step-detail"><Hospital aria-hidden="true" size={16} /> Referred to <strong>{ecg.referralDestination}</strong></p>}
+          {referralVisit && <p className="next-step-detail"><CalendarDays aria-hidden="true" size={16} /> Appointment: <Link href={`/appointments/${referralVisit.id}`}>{referralVisit.date}, {referralVisit.time}</Link></p>}
         </section></MotionReveal>
       )}
 
